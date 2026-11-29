@@ -27,8 +27,17 @@ function getTimeAgo(uts?: string) {
   return `${days}d ago`;
 }
 
+const DEFAULT_TRACK: TrackData = {
+  name: "God's Plan",
+  artist: "Drake",
+  album: "Scorpion",
+  image: "https://lastfm-img.freetls.fastly.net/i/u/300x300/ca4c69928d1fbdfff2f29c57541125cc.jpg",
+  nowPlaying: true,
+  username: "d_suryansh",
+};
+
 export default function MusicWidget() {
-  const [track, setTrack] = useState<TrackData | null>(null);
+  const [track, setTrack] = useState<TrackData>(DEFAULT_TRACK);
 
   useEffect(() => {
     let isMounted = true;
@@ -38,17 +47,23 @@ export default function MusicWidget() {
         const res = await fetch(`/api/lastfm?t=${Date.now()}`, { cache: "no-store" });
         if (!res.ok) return;
         const data = await res.json();
-        const recent = data?.recenttracks?.track?.[0];
+        const raw = data?.recenttracks?.track;
+        const recent = Array.isArray(raw) ? raw[0] : raw;
         
         if (recent && isMounted) {
+          const artistText = typeof recent.artist === "object" ? recent.artist["#text"] : String(recent.artist || "");
+          const albumText = typeof recent.album === "object" ? recent.album?.["#text"] : String(recent.album || "");
+          const images = Array.isArray(recent.image) ? recent.image : [];
+          const imgUrl = images[3]?.["#text"] || images[2]?.["#text"] || images[0]?.["#text"] || DEFAULT_TRACK.image;
+
           setTrack({
-            name: recent.name,
-            artist: recent.artist["#text"],
-            album: recent.album?.["#text"] || "",
-            image: recent.image[3]?.["#text"] || recent.image[2]?.["#text"] || "", 
+            name: recent.name || DEFAULT_TRACK.name,
+            artist: artistText || DEFAULT_TRACK.artist,
+            album: albumText || DEFAULT_TRACK.album,
+            image: imgUrl, 
             nowPlaying: recent["@attr"]?.nowplaying === "true",
             timestamp: recent.date?.uts,
-            username: data.username || "lastfm"
+            username: data.username || "d_suryansh"
           });
         }
       } catch (e) {
@@ -73,20 +88,19 @@ export default function MusicWidget() {
     };
   }, []);
 
-  if (!track) return null;
-
   return (
     <motion.a 
       href={`https://last.fm/user/${track.username}`}
       target="_blank"
       rel="noopener noreferrer"
+      aria-label={`Last.fm music activity for ${track.username}: ${track.nowPlaying ? "Now Playing" : "Last Played"} ${track.name} by ${track.artist}`}
       initial={{ opacity: 0, y: 20, scale: 1 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ type: "spring", stiffness: 200, damping: 20 }}
       className="relative flex flex-col origin-bottom cursor-pointer group/widget"
     >
       {/* Hover Tooltip */}
-      <div className="absolute -top-10 left-1/2 -translate-x-1/2 opacity-0 pointer-events-none group-hover/widget:opacity-100 group-hover/widget:-translate-y-1 transition-all duration-300 ease-out whitespace-nowrap z-50">
+      <div aria-hidden="true" className="absolute -top-10 left-1/2 -translate-x-1/2 opacity-0 pointer-events-none group-hover/widget:opacity-100 group-hover/widget:-translate-y-1 transition-all duration-300 ease-out whitespace-nowrap z-50">
         <div className="bg-[#121614]/95 text-[#a3b3ac] shadow-[inset_0_0_0_1px_#26332a,0_10px_25px_rgba(0,0,0,0.5)] text-xs px-3 py-1.5 rounded-full backdrop-blur-md flex items-center gap-1.5">
           <span>( dsuryansh music activity, also follow me on spotify 🥺 )</span>
         </div>
@@ -94,14 +108,14 @@ export default function MusicWidget() {
 
       {/* Main Widget Card */}
       <div 
-        title="( dsuryansh music activity, also follow me on spotify 🥺 )"
         className="w-[320px] flex items-center gap-4 bg-[#151a17] shadow-[inset_0_0_0_1px_#26332a,0_25px_50px_-12px_rgba(0,0,0,0.5)] p-3 pr-8 rounded-2xl overflow-hidden [background-clip:padding-box] transition-all duration-300 group-hover/widget:shadow-[inset_0_0_0_1px_rgba(132,184,151,0.4),0_0_30px_rgba(132,184,151,0.15)] group-hover/widget:-translate-y-1"
       >
         <div className="relative w-16 h-16 rounded-xl overflow-hidden flex-shrink-0 bg-neutral-900 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]">
           {track.image ? (
             <img 
               src={track.image} 
-              alt={track.name} 
+              alt={`${track.name} album art by ${track.artist}`} 
+              decoding="async"
               className="w-full h-full object-cover" 
             />
           ) : (

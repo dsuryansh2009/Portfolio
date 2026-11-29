@@ -227,6 +227,9 @@ function __OriginkitBase_HoverImageReveal({
                 <img
                   src={src}
                   alt={item.image?.alt || item.text || ""}
+                  loading="lazy"
+                  decoding="async"
+                  fetchPriority="low"
                   style={{
                     width: "100%",
                     height: "100%",
@@ -288,18 +291,52 @@ function __OriginkitBase_HoverImageReveal({
               </span>
             </motion.div>
           );
+          if (item.link) {
+            return (
+              <a
+                key={i}
+                href={item.link}
+                onMouseEnter={() => setHovered(i)}
+                onFocus={() => setHovered(i)}
+                onBlur={() => setHovered(null)}
+                onClick={(e) => {
+                  if (onItemClick) {
+                    e.preventDefault();
+                    onItemClick(item.text || "");
+                  }
+                }}
+                style={{
+                  overflow: "hidden",
+                  cursor: "pointer",
+                  textDecoration: "none",
+                  color: "inherit",
+                  display: "block",
+                }}
+              >
+                {inner}
+              </a>
+            );
+          }
+
           return (
-            <div
+            <button
+              type="button"
               key={i}
               onMouseEnter={() => setHovered(i)}
+              onFocus={() => setHovered(i)}
+              onBlur={() => setHovered(null)}
               onClick={() => onItemClick?.(item.text || "")}
               style={{
                 overflow: "hidden",
                 cursor: "pointer",
+                background: "transparent",
+                border: 0,
+                padding: 0,
+                font: "inherit",
               }}
             >
               {inner}
-            </div>
+            </button>
           );
         })}
       </div>

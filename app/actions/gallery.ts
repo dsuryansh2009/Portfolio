@@ -99,6 +99,7 @@ export async function createFolderAction(data: { name: string, description?: str
   });
   revalidatePath("/");
   revalidatePath("/admin/gallery");
+  revalidatePath("/sitemap.xml");
   return folder;
 }
 
@@ -120,6 +121,7 @@ export async function updateFolderAction(id: string, data: { name?: string, desc
   });
   revalidatePath("/");
   revalidatePath("/admin/gallery");
+  revalidatePath("/sitemap.xml");
   return updated;
 }
 
@@ -141,6 +143,7 @@ export async function deleteFolderAction(id: string) {
   const deleted = await prisma.galleryFolder.delete({ where: { id } });
   revalidatePath("/");
   revalidatePath("/admin/gallery");
+  revalidatePath("/sitemap.xml");
   return deleted;
 }
 

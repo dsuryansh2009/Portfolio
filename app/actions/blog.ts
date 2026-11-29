@@ -1,6 +1,7 @@
 "use server";
 import { auth } from "@/lib/auth";
 import { v2 as cloudinary } from "cloudinary";
+import { revalidatePath } from "next/cache";
 
 import { prisma } from "@/lib/prisma";
 import { blogPosts } from "@/data/blog";
@@ -43,7 +44,8 @@ export async function getPosts(type: "visitor" | "dsuryansh") {
   return posts.map(p => ({
     id: p.id,
     content: p.content,
-    authorName: p.authorName,
+    authorName: p.authorName ?? undefined,
+    createdAtIso: p.createdAt.toISOString(),
     date: p.createdAt.toLocaleString("en-US", {
       month: "short",
       day: "numeric",
@@ -83,6 +85,8 @@ export async function createPostAction(data: { content: string, authorName: stri
       link: data.link ? (data.link as any) : undefined,
     }
   });
+  revalidatePath("/blog");
+  revalidatePath("/sitemap.xml");
   return newPost.id;
 }
 
@@ -98,6 +102,9 @@ export async function updatePostAction(id: string, data: { content?: string, med
       link: data.link ? (data.link as any) : undefined,
     }
   });
+  revalidatePath("/blog");
+  revalidatePath(`/blog/post/${id}`);
+  revalidatePath("/sitemap.xml");
 }
 
 export async function deletePostAction(id: string) {
@@ -105,6 +112,9 @@ export async function deletePostAction(id: string) {
   if (!session || session.user?.email !== process.env.ADMIN_EMAIL) throw new Error("Unauthorized");
 
   await prisma.post.delete({ where: { id } });
+  revalidatePath("/blog");
+  revalidatePath(`/blog/post/${id}`);
+  revalidatePath("/sitemap.xml");
 }
 
 export async function getPostInteractions(postId: string) {

@@ -196,36 +196,44 @@ export function BlogInteractions({ postId }: BlogInteractionsProps) {
       {/* Blog Engagement Bar */}
       <div className="flex flex-wrap items-center gap-4 text-sm font-medium">
         <button
+          type="button"
           onClick={() => handlePostReaction("like")}
+          aria-label={`Like post (${globalData.postLikes} likes)`}
+          aria-pressed={userData.postReaction === "like"}
           className={`flex items-center gap-2 px-3 py-1.5 rounded-full transition-all duration-300 ${
             userData.postReaction === "like"
               ? "bg-[#84b897]/20 text-[#84b897] border border-[#84b897]/30"
               : "bg-white/5 text-white/60 hover:bg-white/10 hover:text-white border border-white/5"
           }`}
         >
-          <ThumbsUp size={16} className={userData.postReaction === "like" ? "fill-[#84b897]" : ""} />
+          <ThumbsUp size={16} aria-hidden="true" className={userData.postReaction === "like" ? "fill-[#84b897]" : ""} />
           <span>{globalData.postLikes}</span>
         </button>
         <button
+          type="button"
           onClick={() => handlePostReaction("dislike")}
+          aria-label={`Dislike post (${globalData.postDislikes} dislikes)`}
+          aria-pressed={userData.postReaction === "dislike"}
           className={`flex items-center gap-2 px-3 py-1.5 rounded-full transition-all duration-300 ${
             userData.postReaction === "dislike"
               ? "bg-red-500/20 text-red-400 border border-red-500/30"
               : "bg-white/5 text-white/60 hover:bg-white/10 hover:text-white border border-white/5"
           }`}
         >
-          <ThumbsDown size={16} className={userData.postReaction === "dislike" ? "fill-red-400" : ""} />
+          <ThumbsDown size={16} aria-hidden="true" className={userData.postReaction === "dislike" ? "fill-red-400" : ""} />
           <span>{globalData.postDislikes}</span>
         </button>
         <button
+          type="button"
           onClick={() => setIsCommentsOpen(!isCommentsOpen)}
+          aria-expanded={isCommentsOpen}
           className={`flex items-center gap-2 px-3 py-1.5 rounded-full transition-all duration-300 ${
             isCommentsOpen
               ? "bg-white/10 text-white border border-white/20"
               : "bg-white/5 text-white/60 hover:bg-white/10 hover:text-white border border-white/5"
           }`}
         >
-          <MessageCircle size={16} className={isCommentsOpen ? "fill-white/20" : ""} />
+          <MessageCircle size={16} aria-hidden="true" className={isCommentsOpen ? "fill-white/20" : ""} />
           <span>{globalData.comments.length} Comments</span>
         </button>
       </div>
@@ -245,6 +253,8 @@ export function BlogInteractions({ postId }: BlogInteractionsProps) {
               <div className="flex flex-col gap-3 p-5 rounded-3xl bg-white/[0.02] border border-white/10 shadow-lg">
                 <input
                   type="text"
+                  aria-label="Your name (optional)"
+                  autoComplete="name"
                   value={nameInput}
                   onChange={(e) => setNameInput(e.target.value.slice(0, 30))}
                   placeholder="Name (Optional)"
@@ -253,6 +263,7 @@ export function BlogInteractions({ postId }: BlogInteractionsProps) {
                 />
                 <textarea
                   ref={textareaRef}
+                  aria-label="Write a comment"
                   value={commentInput}
                   onChange={handleInputResize}
                   placeholder="Write a comment..."
@@ -264,12 +275,13 @@ export function BlogInteractions({ postId }: BlogInteractionsProps) {
                     {charCount}/{charLimit}
                   </span>
                   <button
+                    type="button"
                     onClick={handlePostComment}
                     disabled={!commentInput.trim()}
                     className="flex items-center gap-2 bg-[#84b897] hover:bg-[#95cca8] text-black px-4 py-2 rounded-full text-sm font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <span>Post</span>
-                    <Send size={14} />
+                    <Send size={14} aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -294,10 +306,10 @@ export function BlogInteractions({ postId }: BlogInteractionsProps) {
                       >
                         <div className="flex items-center justify-between mb-3">
                           <div className="flex items-center gap-3">
-                            <img src={avatarUrl} alt="Avatar" className="w-8 h-8 rounded-full bg-white/10" />
+                            <img src={avatarUrl} alt={`${comment.authorName}'s avatar`} loading="lazy" decoding="async" className="w-8 h-8 rounded-full bg-white/10" />
                             <span className="font-medium text-white/90 text-sm">{comment.authorName}</span>
                           </div>
-                          <span className="text-white/30 text-xs">{formatDate(comment.timestamp)}</span>
+                          <time dateTime={comment.timestamp} className="text-white/30 text-xs">{formatDate(comment.timestamp)}</time>
                         </div>
                         <p className="text-white/70 text-sm whitespace-pre-wrap leading-relaxed mb-4 ml-11">
                           {comment.text}
@@ -305,31 +317,38 @@ export function BlogInteractions({ postId }: BlogInteractionsProps) {
                         <div className="flex items-center justify-between ml-11">
                           <div className="flex items-center gap-3">
                             <button
+                              type="button"
                               onClick={() => handleCommentReaction(comment.id, "like")}
+                              aria-label={`Like comment by ${comment.authorName} (${comment.likes} likes)`}
+                              aria-pressed={reaction === "like"}
                               className={`flex items-center gap-1.5 text-xs font-medium transition-colors ${
                                 reaction === "like" ? "text-[#84b897]" : "text-white/40 hover:text-white/80"
                               }`}
                             >
-                              <ThumbsUp size={14} className={reaction === "like" ? "fill-[#84b897]" : ""} />
+                              <ThumbsUp size={14} aria-hidden="true" className={reaction === "like" ? "fill-[#84b897]" : ""} />
                               <span>{comment.likes}</span>
                             </button>
                             <button
+                              type="button"
                               onClick={() => handleCommentReaction(comment.id, "dislike")}
+                              aria-label={`Dislike comment by ${comment.authorName} (${comment.dislikes} dislikes)`}
+                              aria-pressed={reaction === "dislike"}
                               className={`flex items-center gap-1.5 text-xs font-medium transition-colors ${
                                 reaction === "dislike" ? "text-red-400" : "text-white/40 hover:text-white/80"
                               }`}
                             >
-                              <ThumbsDown size={14} className={reaction === "dislike" ? "fill-red-400" : ""} />
+                              <ThumbsDown size={14} aria-hidden="true" className={reaction === "dislike" ? "fill-red-400" : ""} />
                               <span>{comment.dislikes}</span>
                             </button>
                           </div>
                           {isOwner && (
                             <button
+                              type="button"
                               onClick={() => handleDeleteComment(comment.id)}
                               className="text-white/20 hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
-                              title="Delete Comment"
+                              aria-label="Delete Comment"
                             >
-                              <Trash2 size={14} />
+                              <Trash2 size={14} aria-hidden="true" />
                             </button>
                           )}
                         </div>

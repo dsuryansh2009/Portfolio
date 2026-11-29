@@ -33,8 +33,26 @@ interface LanyardData {
   }[];
 }
 
+const DEFAULT_LANYARD: LanyardData = {
+  discord_user: {
+    id: DISCORD_ID,
+    username: "d.suryansh",
+    avatar: "f7417a412edd044260aaba0d077a1c2b",
+    discriminator: "0",
+  },
+  discord_status: "online",
+  activities: [
+    {
+      id: "github:1",
+      name: "GitHub",
+      type: 0,
+      state: "Browsing topics",
+    },
+  ],
+};
+
 export default function DiscordWidget() {
-  const [lanyard, setLanyard] = useState<LanyardData | null>(null);
+  const [lanyard, setLanyard] = useState<LanyardData>(DEFAULT_LANYARD);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -94,8 +112,9 @@ export default function DiscordWidget() {
           } else if (message.op === 0) {
             // Event opcode
             if (message.t === "INIT_STATE" || message.t === "PRESENCE_UPDATE") {
-              if (message.d && isMounted) {
-                setLanyard(message.d);
+              const userData = (message.d && message.d[DISCORD_ID]) ? message.d[DISCORD_ID] : message.d;
+              if (userData && isMounted) {
+                setLanyard(userData);
               }
             }
           }
@@ -136,12 +155,9 @@ export default function DiscordWidget() {
     };
   }, []);
 
-  if (!mounted || !lanyard) return null;
-
-  // Filter out Spotify if they are using the Music Widget for that, 
-  // or we can show whatever activity is active.
-  // Activities[0] is usually the primary one (like VS Code, a game, etc.)
-  const activity = lanyard.activities.find(a => a.type !== 2) || lanyard.activities[0];
+  const activities = Array.isArray(lanyard?.activities) ? lanyard.activities : DEFAULT_LANYARD.activities;
+  const activity = activities.find(a => a.type !== 2) || activities[0];
+  const discordUser = lanyard?.discord_user || DEFAULT_LANYARD.discord_user;
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -157,13 +173,14 @@ export default function DiscordWidget() {
       href={`https://discord.com/users/${DISCORD_ID}`}
       target="_blank"
       rel="noopener noreferrer"
+      aria-label={`Discord status for ${discordUser.username}: ${lanyard.discord_status}${activity ? `, ${activity.name}` : ""}`}
       initial={{ opacity: 0, y: 20, scale: 1 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ type: "spring", stiffness: 200, damping: 20, delay: 0.1 }}
       className="relative flex flex-col origin-bottom cursor-pointer group/discord"
     >
       {/* Hover Tooltip */}
-      <div className="absolute -top-10 left-1/2 -translate-x-1/2 opacity-0 pointer-events-none group-hover/discord:opacity-100 group-hover/discord:-translate-y-1 transition-all duration-300 ease-out whitespace-nowrap z-50">
+      <div aria-hidden="true" className="absolute -top-10 left-1/2 -translate-x-1/2 opacity-0 pointer-events-none group-hover/discord:opacity-100 group-hover/discord:-translate-y-1 transition-all duration-300 ease-out whitespace-nowrap z-50">
         <div className="bg-[#121614]/95 text-[#a3b3ac] shadow-[inset_0_0_0_1px_#26332a,0_10px_25px_rgba(0,0,0,0.5)] text-xs px-3 py-1.5 rounded-full backdrop-blur-md flex items-center gap-1.5">
           <span>( my discord status )</span>
         </div>
@@ -171,7 +188,6 @@ export default function DiscordWidget() {
 
       {/* Main Widget Card */}
       <div 
-        title="( my discord status )"
         className="w-[320px] flex items-center gap-4 bg-[#151a17] shadow-[inset_0_0_0_1px_#26332a,0_25px_50px_-12px_rgba(0,0,0,0.5)] p-3 pr-8 rounded-2xl overflow-hidden [background-clip:padding-box] transition-all duration-300 group-hover/discord:shadow-[inset_0_0_0_1px_rgba(88,101,242,0.4),0_0_30px_rgba(88,101,242,0.15)] group-hover/discord:-translate-y-1"
       >
         <div className="relative w-16 h-16 flex-shrink-0">
@@ -185,13 +201,15 @@ export default function DiscordWidget() {
                   ? `https://media.discordapp.net/external/${activity.assets.large_image.split("mp:external/")[1]}`
                   : `https://cdn.discordapp.com/app-assets/${activity.application_id}/${activity.assets.large_image}.png`
                 } 
-                alt={activity.name} 
+                alt={`${activity.name} activity icon`} 
+                decoding="async"
                 className="w-full h-full object-cover" 
               />
-            ) : lanyard.discord_user.avatar ? (
+            ) : discordUser.avatar ? (
               <img 
-                src={`https://cdn.discordapp.com/avatars/${lanyard.discord_user.id}/${lanyard.discord_user.avatar}.png?size=128`}
-                alt={lanyard.discord_user.username}
+                src={`https://cdn.discordapp.com/avatars/${discordUser.id}/${discordUser.avatar}.png?size=128`}
+                alt={`${discordUser.username} Discord avatar`}
+                decoding="async"
                 className="w-full h-full object-cover"
               />
             ) : (
@@ -216,7 +234,7 @@ export default function DiscordWidget() {
             )}
           </div>
           <div className="text-[17px] font-bold text-[#f2f5f4] leading-tight truncate">
-            {activity ? activity.name : lanyard.discord_user.username}
+            {activity ? activity.name : discordUser.username}
           </div>
           <div className="text-[13px] font-medium text-[#84968e] truncate mt-0.5">
             {activity 

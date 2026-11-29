@@ -495,6 +495,7 @@ function OriginkitBaseMosaicLens(props: MosaicLensProps) {
   return (
     <div
       ref={rootRef}
+      aria-hidden="true"
       style={{
         position: "relative",
         overflow: "hidden",

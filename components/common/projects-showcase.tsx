@@ -5,9 +5,16 @@ import { ExternalLink } from "lucide-react";
 import { FaGithub } from "react-icons/fa";
 import CreaseFlyer from "./crease-flyer";
 
-const ProjectCard = ({ project, index }: { project: any; index: number }) => {
+const ProjectCard = ({
+  project,
+  deferWebGL = false,
+}: {
+  project: any;
+  index: number;
+  deferWebGL?: boolean;
+}) => {
   return (
-    <motion.div
+    <motion.article
       className="group relative flex flex-col md:flex-row items-center gap-8 md:gap-16 w-full max-w-6xl mx-auto py-12 md:py-16 border-b border-white/5 last:border-0"
     >
       {/* Image Section */}
@@ -15,13 +22,22 @@ const ProjectCard = ({ project, index }: { project: any; index: number }) => {
         className="w-full md:w-1/2 overflow-hidden rounded-2xl relative aspect-[4/3] isolate"
         style={{ transform: 'translateZ(0)', clipPath: 'inset(0 round 1rem)' }}
       >
-        <CreaseFlyer
-          images={[{ image: project.imageUrl }]}
-          playback={{ play: "click", hold: 2.5, speed: 5, spin: 5 }}
-          posterWidth={1024}
-          posterHeight={768}
-          style={{ borderRadius: 'inherit' }}
-        />
+        {!deferWebGL && (
+          <CreaseFlyer
+            images={[
+              {
+                image: {
+                  src: project.imageUrl,
+                  alt: `${project.title} — ${project.description}`,
+                },
+              },
+            ]}
+            playback={{ play: "click", hold: 2.5, speed: 5, spin: 5 }}
+            posterWidth={1024}
+            posterHeight={768}
+            style={{ borderRadius: 'inherit' }}
+          />
+        )}
       </div>
 
       {/* Content Section */}
@@ -40,16 +56,19 @@ const ProjectCard = ({ project, index }: { project: any; index: number }) => {
           {project.description}
         </p>
 
-        <div className="flex flex-wrap gap-2 pt-2">
+        <ul
+          className="flex flex-wrap gap-2 pt-2 list-none m-0 p-0"
+          aria-label={`Technologies used in ${project.title}`}
+        >
           {project.tags.map((tag: string) => (
-            <span
+            <li
               key={tag}
               className="px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-white/70 text-sm font-medium backdrop-blur-sm"
             >
               {tag}
-            </span>
+            </li>
           ))}
-        </div>
+        </ul>
 
         <div className="flex items-center gap-4 pt-4">
           {project.link && (
@@ -57,10 +76,11 @@ const ProjectCard = ({ project, index }: { project: any; index: number }) => {
               href={project.link}
               target="_blank"
               rel="noopener noreferrer"
+              aria-label={`Live Site for ${project.title} (opens in new tab)`}
               className="flex items-center gap-2 px-5 py-3 rounded-full bg-white text-black font-medium hover:bg-[#84b897] transition-colors duration-300 text-sm md:text-base min-h-[44px]"
             >
               <span>Live Site</span>
-              <ExternalLink size={16} />
+              <ExternalLink size={16} aria-hidden="true" />
             </a>
           )}
           {project.github && (
@@ -68,26 +88,38 @@ const ProjectCard = ({ project, index }: { project: any; index: number }) => {
               href={project.github}
               target="_blank"
               rel="noopener noreferrer"
+              aria-label={`Source code for ${project.title} on GitHub (opens in new tab)`}
               className="flex items-center gap-2 px-5 py-3 rounded-full bg-white/10 border border-white/20 text-white font-medium hover:bg-white/20 transition-colors duration-300 backdrop-blur-sm text-sm md:text-base min-h-[44px]"
             >
-              <FaGithub size={18} />
+              <FaGithub size={18} aria-hidden="true" />
               <span>Source</span>
             </a>
           )}
         </div>
       </div>
-    </motion.div>
+    </motion.article>
   );
 };
 
-export default function ProjectsShowcase({ projects = [] }: { projects?: any[] }) {
+export default function ProjectsShowcase({
+  projects = [],
+  deferWebGL = false,
+}: {
+  projects?: any[];
+  deferWebGL?: boolean;
+}) {
   return (
     <div className="w-full min-h-screen flex flex-col items-center justify-center py-16 md:py-24 px-4 sm:px-8 relative z-20">
       <div className="w-full max-w-7xl mx-auto relative flex flex-col justify-center">
         {/* Projects List */}
         <div className="flex flex-col w-full relative z-20">
           {projects.map((project, index) => (
-            <ProjectCard key={project.id} project={project} index={index} />
+            <ProjectCard
+              key={project.id}
+              project={project}
+              index={index}
+              deferWebGL={deferWebGL}
+            />
           ))}
         </div>
       </div>

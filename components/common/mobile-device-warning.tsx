@@ -55,13 +55,13 @@ export default function MobileDeviceWarning() {
 
             <div className="relative flex items-start gap-3.5">
               <div className="flex-shrink-0 mt-0.5 p-2 rounded-xl bg-white/5 border border-white/10 text-white/80">
-                <Monitor size={18} />
+                <Monitor size={18} aria-hidden="true" />
               </div>
 
               <div className="flex-1 pr-6">
-                <h3 className="text-sm font-medium tracking-tight text-white">
+                <p className="text-sm font-medium tracking-tight text-white">
                   Desktop or tablet recommended
-                </h3>
+                </p>
                 <p className="mt-1 text-xs text-white/60 leading-relaxed">
                   The mobile version of this website is currently not optimized. For the intended experience, you should open this on a desktop or tab.
                 </p>
@@ -74,6 +74,7 @@ export default function MobileDeviceWarning() {
 
                 <div className="mt-3 flex items-center gap-3">
                   <button
+                    type="button"
                     onClick={handleDismiss}
                     className="text-xs font-medium text-white/80 hover:text-white underline underline-offset-4 transition-colors cursor-pointer"
                   >
@@ -83,11 +84,12 @@ export default function MobileDeviceWarning() {
               </div>
 
               <button
+                type="button"
                 onClick={handleDismiss}
                 className="absolute top-0 right-0 p-1 text-white/40 hover:text-white transition-colors cursor-pointer"
                 aria-label="Dismiss notice"
               >
-                <X size={16} />
+                <X size={16} aria-hidden="true" />
               </button>
             </div>
           </div>

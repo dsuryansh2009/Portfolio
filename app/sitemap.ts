@@ -1,55 +1,70 @@
-import { MetadataRoute } from "next";
+import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
 import { getFolders } from "@/app/actions/gallery";
+import { getProjects } from "@/app/actions/project";
+import { SITE_URL, toAbsoluteUrl } from "@/lib/seo";
+
+export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://localhost:3000";
+  const [foldersResult, postsResult, projectsResult] = await Promise.allSettled([
+    getFolders(),
+    prisma.post.findMany({
+      orderBy: { createdAt: "desc" },
+      select: { id: true, createdAt: true, updatedAt: true },
+    }),
+    getProjects(),
+  ]);
 
-  // Base routes
+  const folders = foldersResult.status === "fulfilled" ? foldersResult.value : [];
+  const posts = postsResult.status === "fulfilled" ? postsResult.value : [];
+  const projects = projectsResult.status === "fulfilled" ? projectsResult.value : [];
+
+  const latestPostDate =
+    posts[0]?.updatedAt || posts[0]?.createdAt || new Date();
+
+  const homeImages = projects
+    .map((p) => p.imageUrl)
+    .filter(Boolean)
+    .map(toAbsoluteUrl);
+
   const routes: MetadataRoute.Sitemap = [
     {
-      url: `${appUrl}/`,
+      url: `${SITE_URL}/`,
       lastModified: new Date(),
-      changeFrequency: "weekly" as const,
+      changeFrequency: "weekly",
       priority: 1,
+      ...(homeImages.length > 0 ? { images: homeImages } : {}),
     },
     {
-      url: `${appUrl}/blog`,
-      lastModified: new Date(),
-      changeFrequency: "daily" as const,
+      url: `${SITE_URL}/blog`,
+      lastModified: latestPostDate,
+      changeFrequency: "daily",
       priority: 0.9,
     },
   ];
 
-  // Dynamic gallery folders
-  try {
-    const folders = await getFolders();
-    const folderRoutes = folders.map((folder) => ({
-      url: `${appUrl}/gallery/${folder.slug}`,
-      lastModified: new Date(),
-      changeFrequency: "weekly" as const,
+  const folderRoutes: MetadataRoute.Sitemap = folders.map((folder) => {
+    const folderImages = (folder.images || [])
+      .map((img) => img.imageUrl)
+      .filter(Boolean)
+      .map(toAbsoluteUrl);
+
+    return {
+      url: `${SITE_URL}/gallery/${folder.slug}`,
+      lastModified: folder.updatedAt || folder.createdAt || new Date(),
+      changeFrequency: "weekly",
       priority: 0.8,
-    }));
-    routes.push(...folderRoutes);
-  } catch (e) {
-    console.error("Failed to load folders for sitemap", e);
-  }
+      ...(folderImages.length > 0 ? { images: folderImages } : {}),
+    };
+  });
 
-  // Dynamic blog posts
-  try {
-    const posts = await prisma.post.findMany({
-      orderBy: { createdAt: "desc" },
-    });
-    const postRoutes = posts.map((post) => ({
-      url: `${appUrl}/blog/post/${post.id}`,
-      lastModified: post.createdAt,
-      changeFrequency: "monthly" as const,
-      priority: 0.7,
-    }));
-    routes.push(...postRoutes);
-  } catch (e) {
-    console.error("Failed to load posts for sitemap", e);
-  }
+  const postRoutes: MetadataRoute.Sitemap = posts.map((post) => ({
+    url: `${SITE_URL}/blog/post/${post.id}`,
+    lastModified: post.updatedAt || post.createdAt,
+    changeFrequency: "monthly",
+    priority: 0.7,
+  }));
 
-  return routes;
+  return [...routes, ...folderRoutes, ...postRoutes];
 }

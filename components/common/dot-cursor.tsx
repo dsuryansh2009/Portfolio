@@ -417,6 +417,7 @@ function OriginkitBaseDotCursor(props: DotCursorProps) {
   return (
     <div
       ref={frameRef}
+      aria-hidden="true"
       style={{
         position: "relative",
         width: "100%",

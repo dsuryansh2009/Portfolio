@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 interface OverscrollContainerProps {
   children: ReactNode;
   disabled?: boolean;
+  inert?: boolean;
   className?: string;
   maxPull?: number;
 }
@@ -23,6 +24,7 @@ function rubberBand(distance: number, dimension: number, constant = 0.55): numbe
 export default function OverscrollContainer({
   children,
   disabled = false,
+  inert = false,
   className,
   maxPull = 120,
 }: OverscrollContainerProps) {
@@ -264,6 +266,7 @@ export default function OverscrollContainer({
   return (
     <div
       ref={containerRef}
+      inert={inert || undefined}
       className={cn("w-full relative", className)}
       style={{
         transformOrigin: "center center",

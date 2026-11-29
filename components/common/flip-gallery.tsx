@@ -246,6 +246,7 @@ function __OriginkitBase_ImageFlip(props: Partial<ImageFlipProps>) {
       <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 z-20">
         {items.map((_, i) => (
           <button
+            type="button"
             key={i}
             onClick={(e) => {
               e.stopPropagation();
@@ -254,6 +255,7 @@ function __OriginkitBase_ImageFlip(props: Partial<ImageFlipProps>) {
               setIsFlipped(false);
             }}
             aria-label={`Go to image ${i + 1}`}
+            aria-current={i === index ? "true" : undefined}
             className={`transition-all duration-300 rounded-full ${
               i === index 
                 ? "w-1.5 h-1.5 bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]" 
@@ -267,30 +269,42 @@ function __OriginkitBase_ImageFlip(props: Partial<ImageFlipProps>) {
       {items.length > 1 && (
         <>
           <button
+            type="button"
             onClick={prevImage}
             className="absolute left-2 md:left-12 z-20 p-3 md:p-3 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-white backdrop-blur-md transition-all active:scale-95 disabled:opacity-50 touch-manipulation min-w-[44px] min-h-[44px] flex items-center justify-center"
             disabled={isTransitioning}
             aria-label="Previous Image"
           >
-            <ChevronLeft size={24} />
+            <ChevronLeft size={24} aria-hidden="true" />
           </button>
           <button
+            type="button"
             onClick={nextImage}
             className="absolute right-2 md:right-12 z-20 p-3 md:p-3 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-white backdrop-blur-md transition-all active:scale-95 disabled:opacity-50 touch-manipulation min-w-[44px] min-h-[44px] flex items-center justify-center"
             disabled={isTransitioning}
             aria-label="Next Image"
           >
-            <ChevronRight size={24} />
+            <ChevronRight size={24} aria-hidden="true" />
           </button>
         </>
       )}
 
       <div
         ref={tiltRef}
+        role="button"
+        tabIndex={0}
+        aria-label={isFlipped ? "Show gallery image" : "Flip card to view caption"}
+        aria-pressed={isFlipped}
         onMouseEnter={onMouseEnter}
         onMouseMove={onMove}
         onMouseLeave={onLeave}
         onClick={toggleFlip}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            toggleFlip();
+          }
+        }}
         style={{
           position: "relative",
           maxWidth: "85vw",

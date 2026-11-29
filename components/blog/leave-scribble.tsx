@@ -91,28 +91,30 @@ export function LeaveScribble({
     <>
       {variant === "card" && (
         <div className={`bg-zinc-900/50 backdrop-blur-md rounded-2xl p-6 border border-white/10 flex flex-col items-center justify-center text-center max-w-2xl mx-auto my-12 ${className || ""}`}>
-          <h3 className="text-xl font-bold text-white mb-2">Leave a Scribble</h3>
+          <h2 className="text-xl font-bold text-white mb-2">Leave a Scribble</h2>
           <p className="text-white/60 text-sm mb-6 max-w-md">
             Draw something cool, leave a note, or just doodle. Your creation will be reviewed and featured in our community gallery!
           </p>
           <button
+            type="button"
             onClick={handleOpen}
             className="bg-white text-black px-6 py-2.5 rounded-full font-semibold hover:bg-white/90 transition-colors flex items-center gap-2 text-sm cursor-pointer"
           >
-            <Pen size={16} /> {buttonText || "Open Canvas"}
+            <Pen size={16} aria-hidden="true" /> {buttonText || "Open Canvas"}
           </button>
         </div>
       )}
 
       {variant === "button" && (
         <button
+          type="button"
           onClick={handleOpen}
           className={
             className ||
             "inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-white text-black font-semibold text-sm hover:bg-white/90 hover:scale-105 active:scale-95 transition-all shadow-lg shadow-white/10 cursor-pointer"
           }
         >
-          <Pen size={16} />
+          <Pen size={16} aria-hidden="true" />
           <span>{buttonText || "Add Scribble"}</span>
         </button>
       )}
@@ -129,6 +131,9 @@ export function LeaveScribble({
               onClick={handleClose}
             />
             <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="create-scribble-title"
               initial={{ opacity: 0, scale: 0.98, y: 8 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.98, y: 8 }}
@@ -137,46 +142,49 @@ export function LeaveScribble({
             >
               {/* Header */}
               <div className="flex items-center justify-between p-4 border-b border-white/10 bg-zinc-900/50">
-                <h3 className="text-lg font-bold text-white">Create Scribble</h3>
-                <button onClick={handleClose} className="p-2 text-white/50 hover:text-white rounded-full transition-colors hover:bg-white/5">
-                  <X size={20} />
+                <h2 id="create-scribble-title" className="text-lg font-bold text-white">Create Scribble</h2>
+                <button type="button" onClick={handleClose} aria-label="Close scribble modal" className="p-2 text-white/50 hover:text-white rounded-full transition-colors hover:bg-white/5">
+                  <X size={20} aria-hidden="true" />
                 </button>
               </div>
 
               {/* Toolbar */}
               <div className="flex flex-wrap items-center gap-4 p-4 border-b border-white/5 bg-zinc-900/30">
                 <div className="flex gap-2">
-                  <button onClick={() => { setEraserMode(false); canvasRef.current?.eraseMode(false); }} className={`p-2 rounded-lg transition-colors ${!eraserMode ? 'bg-white/10 text-white' : 'text-white/50 hover:bg-white/5 hover:text-white'}`} title="Pen">
-                    <Pen size={18} />
+                  <button type="button" onClick={() => { setEraserMode(false); canvasRef.current?.eraseMode(false); }} className={`p-2 rounded-lg transition-colors ${!eraserMode ? 'bg-white/10 text-white' : 'text-white/50 hover:bg-white/5 hover:text-white'}`} aria-label="Pen tool" aria-pressed={!eraserMode}>
+                    <Pen size={18} aria-hidden="true" />
                   </button>
-                  <button onClick={toggleEraser} className={`p-2 rounded-lg transition-colors ${eraserMode ? 'bg-white/10 text-white' : 'text-white/50 hover:bg-white/5 hover:text-white'}`} title="Eraser">
-                    <Eraser size={18} />
+                  <button type="button" onClick={toggleEraser} className={`p-2 rounded-lg transition-colors ${eraserMode ? 'bg-white/10 text-white' : 'text-white/50 hover:bg-white/5 hover:text-white'}`} aria-label="Eraser tool" aria-pressed={eraserMode}>
+                    <Eraser size={18} aria-hidden="true" />
                   </button>
                 </div>
                 
-                <div className="w-px h-6 bg-white/10" />
+                <div className="w-px h-6 bg-white/10" aria-hidden="true" />
 
                 <div className="flex gap-2">
-                  <button onClick={undo} className="p-2 text-white/50 hover:text-white hover:bg-white/5 rounded-lg transition-colors" title="Undo">
-                    <Undo2 size={18} />
+                  <button type="button" onClick={undo} className="p-2 text-white/50 hover:text-white hover:bg-white/5 rounded-lg transition-colors" aria-label="Undo stroke">
+                    <Undo2 size={18} aria-hidden="true" />
                   </button>
-                  <button onClick={redo} className="p-2 text-white/50 hover:text-white hover:bg-white/5 rounded-lg transition-colors" title="Redo">
-                    <Redo2 size={18} />
+                  <button type="button" onClick={redo} className="p-2 text-white/50 hover:text-white hover:bg-white/5 rounded-lg transition-colors" aria-label="Redo stroke">
+                    <Redo2 size={18} aria-hidden="true" />
                   </button>
-                  <button onClick={clear} className="p-2 text-red-400/70 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors" title="Clear">
-                    <Trash2 size={18} />
+                  <button type="button" onClick={clear} className="p-2 text-red-400/70 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors" aria-label="Clear canvas">
+                    <Trash2 size={18} aria-hidden="true" />
                   </button>
                 </div>
 
-                <div className="w-px h-6 bg-white/10" />
+                <div className="w-px h-6 bg-white/10" aria-hidden="true" />
 
                 {/* Colors */}
                 <div className="flex items-center gap-2">
-                  <Palette size={16} className="text-white/50" />
+                  <Palette size={16} className="text-white/50" aria-hidden="true" />
                   <div className="flex gap-1.5 flex-wrap">
                     {colors.map(c => (
                       <button
+                        type="button"
                         key={c}
+                        aria-label={`Select color ${c}`}
+                        aria-pressed={strokeColor === c && !eraserMode}
                         onClick={() => {
                           setStrokeColor(c);
                           if (eraserMode) toggleEraser();
@@ -188,13 +196,14 @@ export function LeaveScribble({
                   </div>
                 </div>
 
-                <div className="w-px h-6 bg-white/10" />
+                <div className="w-px h-6 bg-white/10" aria-hidden="true" />
                 
                 {/* Size */}
                 <div className="flex items-center gap-3">
                   <span className="text-xs text-white/50">Size</span>
                   <input
                     type="range"
+                    aria-label="Brush size"
                     min="1"
                     max="20"
                     value={strokeWidth}
@@ -227,6 +236,7 @@ export function LeaveScribble({
               <div className="p-4 bg-zinc-900/50 border-t border-white/10 flex flex-col sm:flex-row items-center gap-4 justify-between">
                 <input
                   type="text"
+                  aria-label="Nickname (optional)"
                   placeholder="Nickname (Optional)"
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
@@ -240,6 +250,7 @@ export function LeaveScribble({
                   </div>
                 ) : (
                   <button
+                    type="button"
                     onClick={handleSubmit}
                     disabled={isSubmitting}
                     className="w-full sm:w-auto bg-white text-black px-6 py-2 rounded-lg font-semibold hover:bg-white/90 transition-colors flex items-center justify-center gap-2 text-sm disabled:opacity-50"
@@ -248,7 +259,7 @@ export function LeaveScribble({
                       <span className="animate-pulse">Uploading...</span>
                     ) : (
                       <>
-                        <Send size={16} />
+                        <Send size={16} aria-hidden="true" />
                         Submit Scribble
                       </>
                     )}

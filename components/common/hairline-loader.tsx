@@ -295,7 +295,7 @@ function OriginkitBaseHairline(props: HairlineProps) {
     background: textColor,
   };
   return (
-    <div ref={rootRef} style={edRootStyle(style)}>
+    <div ref={rootRef} aria-hidden="true" style={edRootStyle(style)}>
       <div
         ref={topRef}
         style={{

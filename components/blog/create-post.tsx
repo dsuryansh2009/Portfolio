@@ -200,14 +200,16 @@ export function CreatePost({
       {!isOpen ? (
         tab === "dsuryansh" ? (
           <button
+            type="button"
             onClick={() => setIsOpen(true)}
             className="flex items-center gap-2 bg-[#84b897] hover:bg-[#95cca8] text-black px-6 py-3 rounded-full font-semibold transition-all duration-300 shadow-lg shadow-[#84b897]/20 hover:scale-105 active:scale-95 cursor-pointer"
           >
-            <Pen size={17} />
+            <Pen size={17} aria-hidden="true" />
             <span>Create dsuryansh Post</span>
           </button>
         ) : (
           <button
+            type="button"
             onClick={() => setIsOpen(true)}
             className={`flex items-center gap-2 px-6 py-3 rounded-full font-medium transition-all duration-300 shadow-lg hover:scale-105 active:scale-95 cursor-pointer ${
               isAdmin 
@@ -215,7 +217,7 @@ export function CreatePost({
                 : "bg-[#84b897]/10 hover:bg-[#84b897]/20 text-[#84b897] border border-[#84b897]/30"
             }`}
           >
-            <Plus size={18} />
+            <Plus size={18} aria-hidden="true" />
             <span>{isAdmin ? "Create Visitor Post (Admin)" : "Create Visitor Post"}</span>
           </button>
         )
@@ -234,16 +236,18 @@ export function CreatePost({
               </h3>
               {isAdmin && (
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#84b897]/20 text-[#84b897] border border-[#84b897]/30 flex items-center gap-1">
-                  <Sparkles size={11} />
+                  <Sparkles size={11} aria-hidden="true" />
                   <span>Admin</span>
                 </span>
               )}
             </div>
             <button
+              type="button"
               onClick={handleCancel}
+              aria-label="Close post editor"
               className="p-1.5 text-white/40 hover:text-white rounded-full transition-colors hover:bg-white/5 cursor-pointer"
             >
-              <X size={18} />
+              <X size={18} aria-hidden="true" />
             </button>
           </div>
 
@@ -257,6 +261,8 @@ export function CreatePost({
             ) : (
               <input
                 type="text"
+                aria-label="Your name (optional)"
+                autoComplete="name"
                 value={nameInput}
                 onChange={(e) => setNameInput(e.target.value.slice(0, 30))}
                 placeholder={isAdmin ? "Name (Optional, defaults to dsuryansh)" : "Name (Optional)"}
@@ -267,6 +273,7 @@ export function CreatePost({
 
             <textarea
               ref={textareaRef}
+              aria-label="Post content"
               value={contentInput}
               onChange={handleInputResize}
               placeholder={tab === "dsuryansh" ? "What's new, dsuryansh? Share updates, thoughts, links..." : "What's on your mind?"}
@@ -307,9 +314,9 @@ export function CreatePost({
                       type="button"
                       onClick={() => handleRemoveMedia(i)}
                       className="absolute top-1.5 right-1.5 p-1 bg-black/70 hover:bg-red-500/80 text-white rounded-full transition-colors opacity-90 group-hover:opacity-100 cursor-pointer"
-                      title="Remove"
+                      aria-label="Remove attachment"
                     >
-                      <X size={14} />
+                      <X size={14} aria-hidden="true" />
                     </button>
                   </div>
                 ))}
@@ -320,16 +327,17 @@ export function CreatePost({
             {attachedLink && (
               <div className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/10 text-xs">
                 <div className="flex items-center gap-2 truncate pr-2">
-                  <LinkIcon size={14} className="text-[#84b897] flex-shrink-0" />
+                  <LinkIcon size={14} className="text-[#84b897] flex-shrink-0" aria-hidden="true" />
                   <span className="text-white font-medium truncate">{attachedLink.title}</span>
                   <span className="text-white/40 truncate text-[11px]">({attachedLink.url})</span>
                 </div>
                 <button
                   type="button"
+                  aria-label="Remove attached link"
                   onClick={() => setAttachedLink(null)}
                   className="p-1 text-white/40 hover:text-white rounded-full transition-colors cursor-pointer"
                 >
-                  <X size={14} />
+                  <X size={14} aria-hidden="true" />
                 </button>
               </div>
             )}
@@ -345,6 +353,7 @@ export function CreatePost({
                 >
                   <input
                     type="url"
+                    aria-label="Link URL"
                     value={linkUrlInput}
                     onChange={(e) => setLinkUrlInput(e.target.value)}
                     placeholder="https://example.com"
@@ -352,6 +361,7 @@ export function CreatePost({
                   />
                   <input
                     type="text"
+                    aria-label="Link title (optional)"
                     value={linkTitleInput}
                     onChange={(e) => setLinkTitleInput(e.target.value)}
                     placeholder="Link Title (Optional)"
@@ -368,6 +378,7 @@ export function CreatePost({
                     </button>
                     <button
                       type="button"
+                      aria-label="Cancel adding link"
                       onClick={() => {
                         setShowLinkInput(false);
                         setLinkUrlInput("");
@@ -375,7 +386,7 @@ export function CreatePost({
                       }}
                       className="p-2 text-white/40 hover:text-white/80 transition-colors rounded-lg cursor-pointer"
                     >
-                      <X size={16} />
+                      <X size={16} aria-hidden="true" />
                     </button>
                   </div>
                 </motion.div>
@@ -394,6 +405,7 @@ export function CreatePost({
                   <input
                     autoFocus
                     type="url"
+                    aria-label="GIF URL"
                     value={gifUrl}
                     onChange={(e) => setGifUrl(e.target.value)}
                     onKeyDown={(e) => {
@@ -414,18 +426,19 @@ export function CreatePost({
                     disabled={!gifUrl.trim() || isResolvingGif}
                     className="px-4 py-2.5 bg-[#84b897] hover:bg-[#95cca8] text-black text-sm font-semibold rounded-xl transition-all disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
                   >
-                    {isResolvingGif ? <Loader2 size={14} className="animate-spin" /> : null}
+                    {isResolvingGif ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : null}
                     Add
                   </button>
                   <button
                     type="button"
+                    aria-label="Cancel adding GIF"
                     onClick={() => {
                       setShowGifInput(false);
                       setGifUrl("");
                     }}
                     className="p-2 text-white/40 hover:text-white/80 transition-colors rounded-lg cursor-pointer"
                   >
-                    <X size={16} />
+                    <X size={16} aria-hidden="true" />
                   </button>
                 </motion.div>
               )}
@@ -440,6 +453,7 @@ export function CreatePost({
                     <input
                       ref={fileInputRef}
                       type="file"
+                      aria-label="Upload media or PDF files"
                       multiple
                       accept="image/*,video/*,audio/*,.pdf"
                       onChange={handleFileUpload}
@@ -452,13 +466,14 @@ export function CreatePost({
                       className="cursor-pointer transition-colors px-3 py-1.5 rounded-full flex items-center gap-1.5 text-xs font-medium bg-white/5 hover:bg-white/10 text-white/70 hover:text-white border border-white/10 disabled:opacity-50"
                       title="Attach images, videos, audio, or PDFs"
                     >
-                      {isUploading ? <Loader2 size={13} className="animate-spin text-[#84b897]" /> : <Paperclip size={13} />}
+                      {isUploading ? <Loader2 size={13} className="animate-spin text-[#84b897]" aria-hidden="true" /> : <Paperclip size={13} aria-hidden="true" />}
                       <span>{isUploading ? "Uploading..." : "Attach File"}</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setShowLinkInput((prev) => !prev)}
+                      aria-expanded={showLinkInput}
                       className={`cursor-pointer transition-colors px-3 py-1.5 rounded-full flex items-center gap-1.5 text-xs font-medium border ${
                         showLinkInput || attachedLink
                           ? "text-[#84b897] bg-[#84b897]/15 border-[#84b897]/40"
@@ -466,7 +481,7 @@ export function CreatePost({
                       }`}
                       title="Attach Link"
                     >
-                      <LinkIcon size={13} />
+                      <LinkIcon size={13} aria-hidden="true" />
                       <span>Link</span>
                     </button>
                   </>
@@ -476,6 +491,7 @@ export function CreatePost({
                 <button
                   type="button"
                   onClick={() => setShowGifInput((prev) => !prev)}
+                  aria-expanded={showGifInput}
                   className={`cursor-pointer transition-colors px-3 py-1.5 rounded-full flex items-center gap-1.5 text-xs font-medium border ${
                     showGifInput
                       ? "text-[#84b897] bg-[#84b897]/15 border-[#84b897]/40"
@@ -504,7 +520,7 @@ export function CreatePost({
                   className="flex items-center gap-2 bg-[#84b897] hover:bg-[#95cca8] text-black px-6 py-2.5 rounded-full text-sm font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer shadow-lg shadow-[#84b897]/20"
                 >
                   <span>Publish</span>
-                  <Send size={15} />
+                  <Send size={15} aria-hidden="true" />
                 </button>
               </div>
             </div>

@@ -2,6 +2,7 @@ export interface MicroPost {
   id: string;
   content: string;
   date: string;
+  createdAtIso?: string;
   authorName?: string;
   media?: {
     type: "image" | "video" | "audio" | "pdf";

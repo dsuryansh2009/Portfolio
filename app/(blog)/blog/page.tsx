@@ -1,64 +1,131 @@
-import { Metadata } from "next";
+import type { Metadata } from "next";
 import BlogClient from "./blog-client";
-import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { getCachedPosts, getRecentPostsForSchema } from "@/lib/queries";
+import {
+  AUTHOR_HANDLE,
+  AUTHOR_NAME,
+  PERSON_ID,
+  SITE_NAME,
+  SITE_URL,
+  TWITTER_HANDLE,
+  WEBSITE_ID,
+  buildPostTitle,
+  serializeJsonLd,
+} from "@/lib/seo";
+
+const BLOG_TITLE = "Blog & Thoughts";
+const BLOG_FULL_TITLE = `${BLOG_TITLE} | ${SITE_NAME}`;
+const BLOG_DESCRIPTION =
+  "Thoughts, micro-posts, updates, and community scribbles by Suryansh Kumar (dsuryansh) on AI, technology, and building projects.";
 
 export const metadata: Metadata = {
-  title: "Blog & Thoughts",
-  description: "Read the latest thoughts, updates, and articles by dsuryansh.",
-  openGraph: {
-    title: "Blog & Thoughts | dsuryansh",
-    description: "Read the latest thoughts, updates, and articles by dsuryansh.",
-    url: "/blog",
-  },
+  title: BLOG_TITLE,
+  description: BLOG_DESCRIPTION,
   alternates: {
     canonical: "/blog",
-  }
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: SITE_NAME,
+    title: BLOG_FULL_TITLE,
+    description: BLOG_DESCRIPTION,
+    url: `${SITE_URL}/blog`,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: BLOG_FULL_TITLE,
+    description: BLOG_DESCRIPTION,
+    creator: TWITTER_HANDLE,
+  },
 };
 
 export default async function BlogPage() {
-  const session = await auth();
-  const isAdmin = !!(session?.user?.email && session.user.email === process.env.ADMIN_EMAIL);
+  const [session, initialPosts, schemaPosts] = await Promise.all([
+    auth(),
+    getCachedPosts("dsuryansh"),
+    getRecentPostsForSchema(),
+  ]);
 
-  // Fetch posts for JSON-LD schema
-  const posts = await prisma.post.findMany({
-    orderBy: { createdAt: "desc" },
-    take: 10
-  });
+  const isAdmin = !!(
+    session?.user?.email && session.user.email === process.env.ADMIN_EMAIL
+  );
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://localhost:3000";
+  const blogUrl = `${SITE_URL}/blog`;
 
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "Blog",
-    "name": "dsuryansh's Blog",
-    "url": `${appUrl}/blog`,
-    "description": "Read the latest thoughts, updates, and articles by dsuryansh.",
-    "publisher": {
-      "@type": "Person",
-      "name": "dsuryansh Kumar"
-    },
-    "blogPost": posts.map(post => ({
-      "@type": "BlogPosting",
-      "headline": post.content.substring(0, 50) + "...",
-      "articleBody": post.content,
-      "datePublished": post.createdAt.toISOString(),
-      "dateModified": post.createdAt.toISOString(),
-      "author": {
-        "@type": "Person",
-        "name": post.authorName
+    "@graph": [
+      {
+        "@type": "Blog",
+        "@id": `${blogUrl}#blog`,
+        name: `${AUTHOR_NAME} (${AUTHOR_HANDLE}) — Blog & Thoughts`,
+        url: blogUrl,
+        description: BLOG_DESCRIPTION,
+        inLanguage: "en",
+        isPartOf: { "@id": WEBSITE_ID },
+        author: { "@id": PERSON_ID },
+        publisher: { "@id": PERSON_ID },
+        blogPost: schemaPosts.map((post) => {
+          const isSiteOwner =
+            !post.authorName ||
+            post.authorName.toLowerCase() === AUTHOR_HANDLE ||
+            post.authorName.toLowerCase() === "suryansh";
+          const linkObj = post.link as { title?: string; url?: string } | null;
+
+          return {
+            "@type": "BlogPosting",
+            headline: buildPostTitle(
+              post.content,
+              post.authorName,
+              post.createdAt,
+              linkObj?.title
+            ),
+            articleBody: post.content,
+            datePublished: post.createdAt.toISOString(),
+            dateModified: (post.updatedAt || post.createdAt).toISOString(),
+            author: isSiteOwner
+              ? { "@id": PERSON_ID }
+              : {
+                  "@type": "Person",
+                  name: post.authorName || "Anonymous",
+                },
+            url: `${SITE_URL}/blog/post/${post.id}`,
+          };
+        }),
       },
-      "url": `${appUrl}/blog/post/${post.id}`
-    }))
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: "Home",
+            item: `${SITE_URL}/`,
+          },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: "Blog",
+            item: blogUrl,
+          },
+        ],
+      },
+    ],
   };
 
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
-      <BlogClient initialIsAdmin={isAdmin} />
+      <BlogClient
+        initialIsAdmin={isAdmin}
+        initialPosts={initialPosts}
+        heading={`${BLOG_TITLE} — ${SITE_NAME}`}
+      />
     </>
   );
 }

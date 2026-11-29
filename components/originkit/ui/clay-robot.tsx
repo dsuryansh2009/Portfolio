@@ -170,7 +170,7 @@ const SKY_AWAY = [-0.151, -0.124, -0.087]
 const SUN = [0.293, 0.227, 0.17]
 
 // Pixel budget and the buffer steps the quality ladder can take.
-const DPR_CAP = 2
+const DPR_CAP = 1
 const PIXEL_BUDGET = 2.6e6
 const LEVELS = [1, 0.85, 0.72, 0.6]
 

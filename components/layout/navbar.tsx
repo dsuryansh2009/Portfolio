@@ -13,7 +13,7 @@ const PLAYLIST = [
   "/audio/The Police.mp3"
 ];
 
-export default function Navbar() {
+export default function Navbar({ hidden = false }: { hidden?: boolean } = {}) {
   const sections = [
     { name: "Home", href: "/#home" },
     { name: "About", href: "/#about" },
@@ -24,6 +24,10 @@ export default function Navbar() {
   ];
 
   const pathname = usePathname();
+  const hiddenRef = useRef(hidden);
+  useEffect(() => {
+    hiddenRef.current = hidden;
+  }, [hidden]);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTrackIndex, setCurrentTrackIndex] = useState(0);
@@ -152,6 +156,7 @@ export default function Navbar() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (hiddenRef.current) return;
       // Ignore if typing in an input
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       
@@ -306,32 +311,39 @@ export default function Navbar() {
 
       {/* Top Navbar Header */}
       <header
-        className={`fixed top-0 left-0 w-full z-[9999] flex justify-center py-6 md:py-8 px-4 md:px-8 pointer-events-none transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-          isVisible ? "translate-y-0 opacity-100" : "-translate-y-full opacity-0"
+        inert={hidden || undefined}
+        className={`fixed top-0 left-0 w-full flex justify-center py-6 md:py-8 px-4 md:px-8 pointer-events-none transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          hidden
+            ? "z-0 opacity-0"
+            : `z-[9999] ${isVisible ? "translate-y-0 opacity-100" : "-translate-y-full opacity-0"}`
         }`}
       >
-        <ul
-          className={`flex items-center gap-6 md:gap-12 pointer-events-auto flex-wrap justify-center transition-all duration-300 ${
-            isAtTop
-              ? "bg-transparent border border-transparent py-1 px-2"
-              : "bg-black/60 backdrop-blur-md border border-white/10 py-2.5 px-6 rounded-full shadow-[0_4px_24px_rgba(0,0,0,0.5)]"
-          } ${pathname === "/blog" ? "hidden" : ""}`}
-        >
-          {sections.map((section) => (
-            <li key={section.name}>
-              <Link
-                href={section.href}
-                className="text-white/50 hover:text-white transition-colors duration-300 text-xs md:text-sm tracking-[0.2em] uppercase font-medium whitespace-nowrap"
-              >
-                {section.name}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <nav aria-label="Primary" className="contents">
+          <ul
+            className={`flex items-center gap-6 md:gap-12 pointer-events-auto flex-wrap justify-center transition-all duration-300 ${
+              isAtTop
+                ? "bg-transparent border border-transparent py-1 px-2"
+                : "bg-black/60 backdrop-blur-md border border-white/10 py-2.5 px-6 rounded-full shadow-[0_4px_24px_rgba(0,0,0,0.5)]"
+            } ${pathname === "/blog" ? "hidden" : ""}`}
+          >
+            {sections.map((section) => (
+              <li key={section.name}>
+                <Link
+                  href={section.href}
+                  className="text-white/50 hover:text-white transition-colors duration-300 text-xs md:text-sm tracking-[0.2em] uppercase font-medium whitespace-nowrap"
+                >
+                  {section.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
       </header>
         
       {/* Transparent Music Player Controls */}
       {(() => {
+        if (hidden) return null;
+
         const controls = (
           <div
             className={
@@ -344,6 +356,7 @@ export default function Navbar() {
             {particles.map((p) => (
               <div
                 key={p.id}
+                aria-hidden="true"
                 className="absolute left-1/2 top-1/2 pointer-events-none z-[9999]"
                 style={{ 
                   animation: "float-x 3.5s forwards, fade-blur 3.5s linear forwards",
@@ -365,28 +378,32 @@ export default function Navbar() {
             ))}
 
             <button 
+              type="button"
               onClick={handlePrev}
               className="text-white/50 hover:text-white transition-colors duration-300 p-2.5 -m-2.5 touch-manipulation min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer"
               aria-label="Previous Track"
             >
-              <SkipBack size={18} strokeWidth={1.5} />
+              <SkipBack size={18} strokeWidth={1.5} aria-hidden="true" />
             </button>
             
             <button 
+              type="button"
               onClick={toggleMusic}
               className="flex items-center justify-center min-w-[44px] min-h-[44px] text-white/50 hover:text-white transition-colors duration-300 touch-manipulation cursor-pointer"
-              aria-label="Toggle Music"
+              aria-label={isPlaying ? "Pause music" : "Play music"}
+              aria-pressed={isPlaying}
             >
-              {isPlaying ? <Pause size={18} strokeWidth={1.5} /> : <Play size={18} strokeWidth={1.5} className="ml-0.5" />}
+              {isPlaying ? <Pause size={18} strokeWidth={1.5} aria-hidden="true" /> : <Play size={18} strokeWidth={1.5} className="ml-0.5" aria-hidden="true" />}
             </button>
 
             <button 
+              type="button"
               id="next-track-btn"
               onClick={handleNext}
               className="text-white/50 hover:text-white transition-colors duration-300 p-2.5 -m-2.5 touch-manipulation min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer"
               aria-label="Next Track"
             >
-              <SkipForward size={18} strokeWidth={1.5} />
+              <SkipForward size={18} strokeWidth={1.5} aria-hidden="true" />
             </button>
           </div>
         );

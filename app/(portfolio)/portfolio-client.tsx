@@ -46,13 +46,15 @@ export default function PortfolioClient({
   initialFolders = [],
   initialAboutContent = "",
   initialScribbles = [],
-  initialProjects = []
+  initialProjects = [],
+  heading = "Suryansh Kumar (dsuryansh) — AI Developer & Student Portfolio",
 }: { 
   initialActiveFolder?: string | null;
   initialFolders?: any[];
   initialAboutContent?: string;
   initialScribbles?: any[];
   initialProjects?: any[];
+  heading?: string;
 }) {
   const [introStep, setIntroStep] = useState<"intro" | "chat" | "finished">(() => {
     if (hasPlayedIntro) return "finished";
@@ -353,15 +355,9 @@ export default function PortfolioClient({
   }, [introStep, lenis, openChat]);
 
   return (
-    <main className="w-full bg-[#0A0710] overflow-x-hidden">
-      <h1 className="sr-only">dsuryansh</h1>
-
-      {isFullyBlack && (
-        <>
-          <ScrollProgress />
-          <Navbar />
-        </>
-      )}
+    <div className="w-full bg-[#0A0710] overflow-x-hidden">
+      {isFullyBlack && <ScrollProgress />}
+      <Navbar hidden={!isFullyBlack} />
 
       {/* Intro & Chat Fullscreen Sequence Overlay */}
       {introStep !== "finished" && (
@@ -395,11 +391,12 @@ export default function PortfolioClient({
               <h2 className="sr-only">Introduction</h2>
               <SparkleButton />
               <button 
+                type="button"
                 onClick={openChat}
                 className="absolute bottom-10 animate-bounce text-white/50 hover:text-white transition-colors cursor-pointer p-3 z-20 focus:outline-none"
                 aria-label="Open chat"
               >
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
                 </svg>
               </button>
@@ -420,7 +417,12 @@ export default function PortfolioClient({
       )}
 
       {/* Overscroll Container: allows scrolling further than boundary and smoothly glides back to rest without bounce */}
-      <OverscrollContainer disabled={!isFullyBlack || showExtras || !!activeFolder}>
+      <OverscrollContainer
+        disabled={!isFullyBlack || showExtras || !!activeFolder}
+        inert={introStep !== "finished" || showExtras}
+      >
+        <main>
+        <h1 className="sr-only">{heading}</h1>
         {/* Main Home Section */}
         <section 
           id="home"
@@ -428,232 +430,228 @@ export default function PortfolioClient({
         >
           <h2 className="sr-only">Home</h2>
           
-          {(isFullyBlack || isIntroFadingOut) && (
-            <>
-              <div className="absolute bottom-40 left-1/2 -translate-x-1/2 z-[1000] flex flex-col md:flex-row items-center gap-4 scale-[0.8] origin-bottom transform-gpu [backface-visibility:hidden]">
-                {/* Clay Robot walking on top of widgets */}
-                <div className="absolute bottom-full mb-[-20px] left-0 right-0 h-[140px] pointer-events-auto z-20">
-                  {/* Floating speech bubble popup */}
-                  <AnimatePresence>
-                    {robotMessage && (
-                      <motion.div
-                        key={robotMessage.id}
-                        initial={{ opacity: 0, y: 8, scale: 0.8 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: -6, scale: 0.85 }}
-                        transition={{ type: "spring", stiffness: 400, damping: 25 }}
-                        style={{ left: `${robotMessage.xPercent}%` }}
-                        className="absolute bottom-[85%] -translate-x-1/2 z-50 pointer-events-none whitespace-nowrap"
-                      >
-                        <div className="relative px-3.5 py-2 rounded-2xl bg-[#141816]/95 border border-[#2b3a30] text-[#f2f5f4] text-xs sm:text-sm font-medium shadow-[0_10px_30px_rgba(0,0,0,0.6),0_0_20px_rgba(132,184,151,0.15)] backdrop-blur-md flex items-center gap-2 select-none">
-                          <span>{robotMessage.text}</span>
-                          {/* Little speech tail pointing down to robot head */}
-                          <div className="absolute top-full left-1/2 -translate-x-1/2 w-0 h-0 border-x-[6px] border-x-transparent border-t-[6px] border-t-[#2b3a30]" />
-                          <div className="absolute top-full left-1/2 -translate-x-1/2 w-0 h-0 border-x-[5px] border-x-transparent border-t-[5px] border-t-[#141816]" />
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+          <div className="absolute bottom-40 left-1/2 -translate-x-1/2 z-[1000] flex flex-col md:flex-row items-center gap-4 scale-[0.8] origin-bottom transform-gpu [backface-visibility:hidden] min-w-[320px] md:min-w-[656px] min-h-[88px]">
+            {/* Clay Robot walking on top of widgets */}
+            <div className="absolute bottom-full mb-[-20px] left-0 right-0 h-[140px] pointer-events-auto z-20">
+              {/* Floating speech bubble popup */}
+              <AnimatePresence>
+                {robotMessage && (
+                  <motion.div
+                    key={robotMessage.id}
+                    initial={{ opacity: 0, y: 8, scale: 0.8 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.85 }}
+                    transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                    style={{ left: `${robotMessage.xPercent}%` }}
+                    className="absolute bottom-[85%] -translate-x-1/2 z-50 pointer-events-none whitespace-nowrap"
+                  >
+                    <div className="relative px-3.5 py-2 rounded-2xl bg-[#141816]/95 border border-[#2b3a30] text-[#f2f5f4] text-xs sm:text-sm font-medium shadow-[0_10px_30px_rgba(0,0,0,0.6),0_0_20px_rgba(132,184,151,0.15)] backdrop-blur-md flex items-center gap-2 select-none">
+                      <span>{robotMessage.text}</span>
+                      {/* Little speech tail pointing down to robot head */}
+                      <div className="absolute top-full left-1/2 -translate-x-1/2 w-0 h-0 border-x-[6px] border-x-transparent border-t-[6px] border-t-[#2b3a30]" />
+                      <div className="absolute top-full left-1/2 -translate-x-1/2 w-0 h-0 border-x-[5px] border-x-transparent border-t-[5px] border-t-[#141816]" />
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
-                  <ClayRobot 
-                    transparent
-                    walk={true}
-                    wave={true}
-                    scale={85}
-                    onRobotClick={handleRobotClick}
-                    response={{
-                      track: "page",
-                      headTurn: 7,
-                      eyeTravel: 6,
-                      followSpeed: 6,
-                      hop: 6,
-                    }}
-                    background={{
-                      shadow: "#000000",
-                      shadowDepth: 50,
-                    }}
-                  />
-                </div>
-
-                <MusicWidget />
-                <DiscordWidget />
-              </div>
-            <div className="absolute inset-x-0 bottom-12 flex justify-center z-[1010] pointer-events-none">
-              <div className="pointer-events-auto">
-                <ConnectionsMenu />
-              </div>
+              <ClayRobot 
+                transparent
+                walk={true}
+                wave={true}
+                scale={85}
+                onRobotClick={handleRobotClick}
+                response={{
+                  track: "page",
+                  headTurn: 7,
+                  eyeTravel: 6,
+                  followSpeed: 6,
+                  hop: 6,
+                }}
+                background={{
+                  shadow: "#000000",
+                  shadowDepth: 50,
+                }}
+              />
             </div>
-            <div id="home-music-controls" className="absolute bottom-8 left-1/2 -translate-x-1/2 z-[1010] flex items-center justify-center pointer-events-auto" />
-            <PredictiveArcHorizon
-              style={{
-                position: "absolute",
-                inset: 0,
-                width: "100%",
-                height: "100%",
-                zIndex: -1,
-              }}
-            />
-          </>
-        )}
-      </section>
+
+            <MusicWidget />
+            <DiscordWidget />
+          </div>
+          <div className="absolute inset-x-0 bottom-12 flex justify-center z-[1010] pointer-events-none">
+            <div className="pointer-events-auto">
+              <ConnectionsMenu />
+            </div>
+          </div>
+          <div id="home-music-controls" className="absolute bottom-8 left-1/2 -translate-x-1/2 z-[1010] flex items-center justify-center pointer-events-auto" />
+          <PredictiveArcHorizon
+            style={{
+              position: "absolute",
+              inset: 0,
+              width: "100%",
+              height: "100%",
+              zIndex: -1,
+            }}
+          />
+        </section>
 
       {/* About Section */}
-      {isFullyBlack && (
-        <section id="about" className="relative z-10 flex min-h-screen w-full flex-col items-center justify-center bg-[#050505] px-5 sm:px-8 md:px-24 py-24">
-          <h2 className="sr-only">About Me</h2>
-          <div className="w-full max-w-5xl mx-auto">
-            <BlockTextReveal 
-              text={aboutContent}
-              font={{
-                fontSize: "clamp(16px, 4.5vw, 28px)",
-                textAlign: "left",
-                fontFamily: "Inter",
-                fontWeight: 500,
-                lineHeight: "1.6em",
-                letterSpacing: "-0.02em"
-              }}
-              textColor="#a3a3a3"
-              blockColor="#1a1a1a"
-              highlight={[
-                {
-                  text: "dsuryansh",
-                  block: true,
-                  color: "#84b897",
-                  rounded: 8,
-                  textColor: "#000000"
-                },
-                {
-                  text: "artificial intelligence,",
-                  block: true,
-                  color: "#2a3630",
-                  rounded: 8,
-                  textColor: "#84b897"
-                },
-                {
-                  text: "record of progress.",
-                  block: true,
-                  color: "#ffffff",
-                  rounded: 8,
-                  textColor: "#000000"
-                }
-              ]}
-            />
-          </div>
-        </section>
-      )}
+      <section id="about" className="relative z-10 flex min-h-screen w-full flex-col items-center justify-center bg-[#050505] px-5 sm:px-8 md:px-24 py-24">
+        <h2 className="sr-only">About Suryansh Kumar (dsuryansh)</h2>
+        <div className="w-full max-w-5xl mx-auto">
+          <BlockTextReveal 
+            text={aboutContent}
+            font={{
+              fontSize: "clamp(16px, 4.5vw, 28px)",
+              textAlign: "left",
+              fontFamily: "Inter",
+              fontWeight: 500,
+              lineHeight: "1.6em",
+              letterSpacing: "-0.02em"
+            }}
+            textColor="#a3a3a3"
+            blockColor="#1a1a1a"
+            highlight={[
+              {
+                text: "dsuryansh",
+                block: true,
+                color: "#84b897",
+                rounded: 8,
+                textColor: "#000000"
+              },
+              {
+                text: "artificial intelligence,",
+                block: true,
+                color: "#2a3630",
+                rounded: 8,
+                textColor: "#84b897"
+              },
+              {
+                text: "record of progress.",
+                block: true,
+                color: "#ffffff",
+                rounded: 8,
+                textColor: "#000000"
+              }
+            ]}
+          />
+        </div>
+      </section>
 
       {/* Projects Section */}
-      {isFullyBlack && (
-        <section id="projects" className="relative z-10 w-full bg-[#000000]">
-          <ProjectsShowcase projects={initialProjects} />
-        </section>
-      )}
+      <section id="projects" className="relative z-10 w-full bg-[#000000]">
+        <h2 className="sr-only">Projects</h2>
+        <ProjectsShowcase projects={initialProjects} deferWebGL={!isFullyBlack} />
+      </section>
 
       {/* Gallery / Viewer Section */}
-      {isFullyBlack && (
-        <section id="gallery" className="relative z-10 flex min-h-screen w-full flex-col items-center justify-center bg-[#000000] px-4 sm:px-8 md:px-24 overflow-hidden">
-          <h2 className="sr-only">Gallery & Projects</h2>
-          {activeFolder ? (
-            <>
-              <h3 className="sr-only">Viewing {activeFolder}</h3>
-              <button 
-                onClick={() => {
-                  setActiveFolder(null);
-                  if (initialActiveFolder) window.history.pushState({}, '', '/');
-                }}
-                className="absolute top-20 md:top-8 left-4 md:left-12 z-50 flex items-center gap-2 px-4 py-2 text-white bg-white/10 hover:bg-white/20 rounded-full transition-all backdrop-blur-md"
-              >
-                <ArrowLeft size={20} />
-                <span className="font-medium text-sm tracking-wide">Back to Folders</span>
-              </button>
-              <div className="w-full flex-1 flex flex-col items-center justify-center relative">
-                {folders.find(f => f.name === activeFolder || f.slug === activeFolder)?.images?.length ? (
-                  <FlipGallery 
-                    images={folders.find(f => f.name === activeFolder || f.slug === activeFolder)!.images.map((img: any) => ({
-                      image: { src: img.imageUrl, alt: img.title || "Gallery Image" },
-                      text: [img.title, img.description].filter(Boolean).join('\n\n') || "No description provided",
-                      focusY: 50
-                    }))} 
-                    fit="contain" 
-                    onClose={() => {
-                      setActiveFolder(null);
-                      if (initialActiveFolder) window.history.pushState({}, '', '/');
-                    }}
-                  />
-                ) : (
-                  <div className="text-white/50">No images in this folder</div>
-                )}
-              </div>
-            </>
-          ) : (
-            isGalleryLoading ? (
-              <div className="text-white/50">Loading Gallery...</div>
-            ) : folders.length > 0 ? (
-              isMobile ? (
-                // Mobile: tap-friendly card grid
-                <div className="w-full py-16">
-                  <h3 className="text-white/30 text-xs tracking-[0.3em] uppercase font-medium text-center mb-8">Gallery</h3>
-                  <div className="grid grid-cols-2 gap-4 w-full">
-                    {folders.map((f) => (
-                      <button
-                        key={f.name}
-                        onClick={() => {
-                          setActiveFolder(f.name);
-                          if (
-                            f.name?.toLowerCase().includes("mean me") &&
-                            !mcAchievementShownRef.current
-                          ) {
-                            mcAchievementShownRef.current = true;
-                            setTimeout(() => setShowMcAchievement(true), 600);
-                          }
-                        }}
-                        className="relative group overflow-hidden rounded-2xl aspect-square bg-white/5 border border-white/10 active:scale-95 transition-transform duration-200"
-                      >
-                        {(f.coverImage || f.images?.[0]?.imageUrl) && (
-                          <img
-                            src={f.coverImage || f.images?.[0]?.imageUrl}
-                            alt={f.name}
-                            loading="lazy"
-                            decoding="async"
-                            className="absolute inset-0 w-full h-full object-cover opacity-70 group-active:opacity-90 transition-opacity"
-                          />
-                        )}
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                        <span className="absolute bottom-0 left-0 right-0 p-3 text-white font-medium text-sm tracking-wide text-left truncate">
-                          {f.name}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <HoverImageReveal 
-                  items={folders.map(f => ({
-                    text: f.name,
-                    image: { src: f.coverImage || f.images?.[0]?.imageUrl || "https://imagedelivery.net/IEUjvl3YUlxY-MrTpOAWDQ/8e0d22a8-ac82-4893-90d8-3403f80ec600/w=800", alt: f.name },
+      <section id="gallery" className="relative z-10 flex min-h-screen w-full flex-col items-center justify-center bg-[#000000] px-4 sm:px-8 md:px-24 overflow-hidden">
+        <h2 className="sr-only">Gallery</h2>
+        {activeFolder ? (
+          <>
+            <h3 className="sr-only">Viewing {activeFolder}</h3>
+            <button 
+              type="button"
+              onClick={() => {
+                setActiveFolder(null);
+                if (initialActiveFolder) window.history.pushState({}, '', '/');
+              }}
+              className="absolute top-20 md:top-8 left-4 md:left-12 z-50 flex items-center gap-2 px-4 py-2 text-white bg-white/10 hover:bg-white/20 rounded-full transition-all backdrop-blur-md"
+            >
+              <ArrowLeft size={20} aria-hidden="true" />
+              <span className="font-medium text-sm tracking-wide">Back to Folders</span>
+            </button>
+            <div className="w-full flex-1 flex flex-col items-center justify-center relative">
+              {folders.find(f => f.name === activeFolder || f.slug === activeFolder)?.images?.length ? (
+                <FlipGallery 
+                  images={folders.find(f => f.name === activeFolder || f.slug === activeFolder)!.images.map((img: any) => ({
+                    image: { src: img.imageUrl, alt: img.title || img.description || `${activeFolder} gallery image` },
+                    text: [img.title, img.description].filter(Boolean).join('\n\n') || "No description provided",
+                    focusY: 50
                   }))} 
-                  onItemClick={(folder: string) => {
-                    setActiveFolder(folder);
-                    if (
-                      folder?.toLowerCase().includes("mean me") &&
-                      !mcAchievementShownRef.current
-                    ) {
-                      mcAchievementShownRef.current = true;
-                      setTimeout(() => setShowMcAchievement(true), 600);
-                    }
+                  fit="contain" 
+                  onClose={() => {
+                    setActiveFolder(null);
+                    if (initialActiveFolder) window.history.pushState({}, '', '/');
                   }}
-                  offsetX={400}
                 />
-              )
+              ) : (
+                <div className="text-white/50">No images in this folder</div>
+              )}
+            </div>
+          </>
+        ) : (
+          isGalleryLoading ? (
+            <div className="text-white/50">Loading Gallery...</div>
+          ) : folders.length > 0 ? (
+            isMobile ? (
+              // Mobile: tap-friendly card grid
+              <div className="w-full py-16">
+                <h3 className="text-white/30 text-xs tracking-[0.3em] uppercase font-medium text-center mb-8">Gallery</h3>
+                <div className="grid grid-cols-2 gap-4 w-full">
+                  {folders.map((f) => (
+                    <a
+                      key={f.name}
+                      href={`/gallery/${f.slug}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setActiveFolder(f.name);
+                        if (
+                          f.name?.toLowerCase().includes("mean me") &&
+                          !mcAchievementShownRef.current
+                        ) {
+                          mcAchievementShownRef.current = true;
+                          setTimeout(() => setShowMcAchievement(true), 600);
+                        }
+                      }}
+                      className="relative group overflow-hidden rounded-2xl aspect-square bg-white/5 border border-white/10 active:scale-95 transition-transform duration-200 block w-full text-left"
+                    >
+                      {(f.coverImage || f.images?.[0]?.imageUrl) && (
+                        <img
+                          src={f.coverImage || f.images?.[0]?.imageUrl}
+                          alt={`${f.name} gallery cover`}
+                          loading="lazy"
+                          decoding="async"
+                          className="absolute inset-0 w-full h-full object-cover opacity-70 group-active:opacity-90 transition-opacity"
+                        />
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+                      <span className="absolute bottom-0 left-0 right-0 p-3 text-white font-medium text-sm tracking-wide text-left truncate">
+                        {f.name}
+                      </span>
+                    </a>
+                  ))}
+                </div>
+              </div>
             ) : (
-              <div className="text-white/50">No folders available.</div>
+              <HoverImageReveal 
+                items={folders.map(f => ({
+                  text: f.name,
+                  link: `/gallery/${f.slug}`,
+                  image: { src: f.coverImage || f.images?.[0]?.imageUrl || "https://imagedelivery.net/IEUjvl3YUlxY-MrTpOAWDQ/8e0d22a8-ac82-4893-90d8-3403f80ec600/w=800", alt: `${f.name} gallery cover` },
+                }))} 
+                onItemClick={(folder: string) => {
+                  setActiveFolder(folder);
+                  if (
+                    folder?.toLowerCase().includes("mean me") &&
+                    !mcAchievementShownRef.current
+                  ) {
+                    mcAchievementShownRef.current = true;
+                    setTimeout(() => setShowMcAchievement(true), 600);
+                  }
+                }}
+                offsetX={400}
+              />
             )
-          )}
-        </section>
-      )}
+          ) : (
+            <div className="text-white/50">No folders available.</div>
+          )
+        )}
+      </section>
+      </main>
 
       {/* Footer */}
-      {isFullyBlack && !activeFolder && (
+      {!activeFolder && (
         <footer 
           ref={footerRef}
           onMouseMove={() => {
@@ -674,7 +672,7 @@ export default function PortfolioClient({
             {/* Main Row: Links on left, Copyright & Back to Top on right */}
             <div className="flex flex-col md:flex-row items-center justify-between gap-4">
               {/* Left: Email, Socials & Extras link */}
-              <div className="flex flex-wrap items-center justify-center md:justify-start gap-x-4 sm:gap-x-5 gap-y-2">
+              <nav aria-label="Footer links" className="flex flex-wrap items-center justify-center md:justify-start gap-x-4 sm:gap-x-5 gap-y-2">
                 <a 
                   href="mailto:dsuryansh@proton.me" 
                   className="text-white/60 hover:text-white transition-colors duration-200"
@@ -682,29 +680,31 @@ export default function PortfolioClient({
                   dsuryansh@proton.me
                 </a>
 
-                <span className="text-white/20 select-none">·</span>
+                <span className="text-white/20 select-none" aria-hidden="true">·</span>
 
                 <a 
                   href="https://github.com/dsuryansh2009" 
                   target="_blank" 
                   rel="noopener noreferrer"
+                  aria-label="GitHub — Suryansh Kumar profile (opens in new tab)"
                   className="text-white/60 hover:text-white transition-colors duration-200"
                 >
                   GitHub
                 </a>
 
-                <span className="text-white/20 select-none">·</span>
+                <span className="text-white/20 select-none" aria-hidden="true">·</span>
 
                 <a 
                   href="https://x.com/dsuryansh2009" 
                   target="_blank" 
                   rel="noopener noreferrer"
+                  aria-label="X — Suryansh Kumar profile (opens in new tab)"
                   className="text-white/60 hover:text-white transition-colors duration-200"
                 >
                   X
                 </a>
 
-                <span className="text-white/20 select-none">·</span>
+                <span className="text-white/20 select-none" aria-hidden="true">·</span>
 
                 <a
                   href="#extras"
@@ -717,15 +717,16 @@ export default function PortfolioClient({
                 >
                   Leave a scribble
                 </a>
-              </div>
+              </nav>
 
               {/* Right: Copyright & Back to Top */}
               <div className="flex items-center justify-center gap-4 sm:gap-5 text-white/50">
                 <span>© {new Date().getFullYear()} dsuryansh</span>
 
-                <span className="text-white/20 select-none">·</span>
+                <span className="text-white/20 select-none" aria-hidden="true">·</span>
 
                 <button
+                  type="button"
                   onClick={() => {
                     if (lenis) {
                       lenis.scrollTo(0, { duration: 1.2 });
@@ -736,7 +737,7 @@ export default function PortfolioClient({
                   className="text-white/60 hover:text-white transition-colors duration-200 cursor-pointer flex items-center gap-1 group"
                 >
                   <span>Back to top</span>
-                  <span className="transition-transform duration-200 group-hover:-translate-y-0.5">↑</span>
+                  <span className="transition-transform duration-200 group-hover:-translate-y-0.5" aria-hidden="true">↑</span>
                 </button>
               </div>
             </div>
@@ -755,45 +756,51 @@ export default function PortfolioClient({
       {isFullyBlack && showExtras && (
         <section 
           id="extras" 
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="extras-heading"
           data-lenis-prevent
           className="fixed inset-0 z-[100] overflow-y-auto overscroll-contain bg-[#050505] px-5 sm:px-8 md:px-24 py-24"
         >
           <button 
+            type="button"
             onClick={() => {
               window.history.pushState({}, '', '/');
               setShowExtras(false);
             }}
             className="fixed top-20 sm:top-8 left-4 sm:left-8 md:left-12 z-[101] flex items-center gap-2 px-4 py-2 text-white bg-white/10 hover:bg-white/20 rounded-full transition-all backdrop-blur-md cursor-pointer"
           >
-            <ArrowLeft size={20} />
+            <ArrowLeft size={20} aria-hidden="true" />
             <span className="font-medium text-sm tracking-wide">Back</span>
           </button>
           
           <div className="w-full max-w-6xl mx-auto pt-16">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 border-b border-white/10 pb-6 mb-12">
               <div>
-                <h2 className="text-4xl md:text-6xl font-bold text-white font-serif italic tracking-tight">Extras</h2>
+                <h2 id="extras-heading" className="text-4xl md:text-6xl font-bold text-white font-serif italic tracking-tight">Extras</h2>
                 <p className="text-white/60 text-sm mt-2">Doodles, notes, and community scribbles.</p>
               </div>
               <button
+                type="button"
                 onClick={() => setIsScribbleOpen(true)}
                 className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-white text-black font-semibold text-sm hover:bg-white/90 hover:scale-105 active:scale-95 transition-all shadow-lg shadow-white/10 cursor-pointer"
               >
-                <Pen size={16} />
+                <Pen size={16} aria-hidden="true" />
                 <span>Add Scribble</span>
               </button>
             </div>
 
             {featuredScribbles.length > 0 ? (
-              <CommunityScribbles initialScribbles={featuredScribbles} />
+              <CommunityScribbles initialScribbles={featuredScribbles} headingAs="h3" />
             ) : (
               <div className="flex flex-col items-center justify-center py-16 px-4 text-center border border-white/10 rounded-2xl bg-white/[0.02]">
                 <p className="text-white/60 mb-5 text-sm">No featured scribbles available yet. Be the first to leave one!</p>
                 <button
+                  type="button"
                   onClick={() => setIsScribbleOpen(true)}
                   className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-white text-black font-semibold text-sm hover:bg-white/90 hover:scale-105 active:scale-95 transition-all shadow-lg shadow-white/10 cursor-pointer"
                 >
-                  <Pen size={16} />
+                  <Pen size={16} aria-hidden="true" />
                   <span>Add Scribble</span>
                 </button>
               </div>
@@ -811,6 +818,6 @@ export default function PortfolioClient({
         show={showMcAchievement}
         onDone={() => setShowMcAchievement(false)}
       />
-    </main>
+    </div>
   );
 }

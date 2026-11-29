@@ -14,7 +14,13 @@ interface Scribble {
   createdAt: Date;
 }
 
-export function CommunityScribbles({ initialScribbles }: { initialScribbles: Scribble[] }) {
+export function CommunityScribbles({
+  initialScribbles,
+  headingAs = "h2",
+}: {
+  initialScribbles: Scribble[];
+  headingAs?: "h2" | "h3";
+}) {
   const [scribbles, setScribbles] = useState<Scribble[]>(initialScribbles);
 
   if (scribbles.length === 0) return null;
@@ -34,11 +40,13 @@ export function CommunityScribbles({ initialScribbles }: { initialScribbles: Scr
     }
   };
 
+  const HeadingTag = headingAs;
+
   return (
     <div className="my-16">
-      <h2 className="text-2xl font-bold text-white mb-8 px-4 border-l-4 border-blue-500">
+      <HeadingTag className="text-2xl font-bold text-white mb-8 px-4 border-l-4 border-blue-500">
         Community Scribbles
-      </h2>
+      </HeadingTag>
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 px-4">
         {scribbles.map((scribble) => (
           <motion.div
@@ -51,7 +59,7 @@ export function CommunityScribbles({ initialScribbles }: { initialScribbles: Scr
             <div className="aspect-square relative p-2 bg-black/50">
               <Image
                 src={scribble.imageUrl}
-                alt={`Scribble by ${scribble.nickname}`}
+                alt={`Community scribble drawing by ${scribble.nickname}`}
                 fill
                 className="object-contain p-2"
                 unoptimized
@@ -63,17 +71,22 @@ export function CommunityScribbles({ initialScribbles }: { initialScribbles: Scr
                 <span className="text-sm font-medium text-white truncate max-w-[100px]">
                   {scribble.nickname}
                 </span>
-                <span className="text-xs text-white/40">
+                <time
+                  dateTime={new Date(scribble.createdAt).toISOString()}
+                  className="text-xs text-white/40"
+                >
                   {new Date(scribble.createdAt).toLocaleDateString()}
-                </span>
+                </time>
               </div>
               
               <motion.button
+                type="button"
                 whileTap={{ scale: 0.8 }}
                 onClick={() => handleLike(scribble.id)}
+                aria-label={`Like scribble by ${scribble.nickname} (${scribble.likes} likes)`}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 hover:bg-white/10 text-white/70 hover:text-red-400 transition-colors"
               >
-                <Heart size={14} className="group-hover:fill-red-400/20" />
+                <Heart size={14} className="group-hover:fill-red-400/20" aria-hidden="true" />
                 <span className="text-xs font-semibold">{scribble.likes}</span>
               </motion.button>
             </div>

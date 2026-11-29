@@ -412,6 +412,7 @@ function __OriginkitBase_PredictiveArcHorizon(props: Props) {
 
     return (
         <div
+            aria-hidden="true"
             style={{
                 position: "relative",
                 overflow: "hidden",
