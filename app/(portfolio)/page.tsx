@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, ResolvingMetadata } from "next";
 import PortfolioClient from "./portfolio-client";
 import {
   getCachedAbout,
@@ -22,29 +22,39 @@ import {
 
 export const revalidate = 60;
 
-export const metadata: Metadata = {
-  title: {
-    absolute: DEFAULT_TITLE,
-  },
-  description: DEFAULT_DESCRIPTION,
-  alternates: {
-    canonical: "/",
-  },
-  openGraph: {
-    type: "website",
-    locale: "en_IN",
-    url: SITE_URL,
-    siteName: SITE_NAME,
-    title: DEFAULT_TITLE,
+export async function generateMetadata(
+  _props: unknown,
+  parent: ResolvingMetadata
+): Promise<Metadata> {
+  const parentMeta = await parent;
+  const ogImages = parentMeta.openGraph?.images ?? [];
+
+  return {
+    title: {
+      absolute: DEFAULT_TITLE,
+    },
     description: DEFAULT_DESCRIPTION,
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: DEFAULT_TITLE,
-    description: DEFAULT_DESCRIPTION,
-    creator: TWITTER_HANDLE,
-  },
-};
+    alternates: {
+      canonical: "/",
+    },
+    openGraph: {
+      type: "website",
+      locale: "en_IN",
+      url: SITE_URL,
+      siteName: SITE_NAME,
+      title: DEFAULT_TITLE,
+      description: DEFAULT_DESCRIPTION,
+      images: ogImages,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: DEFAULT_TITLE,
+      description: DEFAULT_DESCRIPTION,
+      creator: TWITTER_HANDLE,
+      images: ogImages.map((img) => (typeof img === "string" ? img : img.url)),
+    },
+  };
+}
 
 export default async function PortfolioPage() {
   const [folders, about, scribbles, projects] = await Promise.all([

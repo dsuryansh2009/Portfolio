@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, ResolvingMetadata } from "next";
 import BlogClient from "./blog-client";
 import { auth } from "@/lib/auth";
 import { getCachedPosts, getRecentPostsForSchema } from "@/lib/queries";
@@ -17,29 +17,39 @@ import {
 const BLOG_TITLE = "Blog & Thoughts";
 const BLOG_FULL_TITLE = `${BLOG_TITLE} | ${SITE_NAME}`;
 const BLOG_DESCRIPTION =
-  "Thoughts, micro-posts, updates, and community scribbles by Suryansh Kumar (dsuryansh) on AI, technology, and building projects.";
+  "Thoughts, updates, and experiments by Suryansh Kumar (dsuryansh) on AI, technology, and building projects.";
 
-export const metadata: Metadata = {
-  title: BLOG_TITLE,
-  description: BLOG_DESCRIPTION,
-  alternates: {
-    canonical: "/blog",
-  },
-  openGraph: {
-    type: "website",
-    locale: "en_IN",
-    siteName: SITE_NAME,
-    title: BLOG_FULL_TITLE,
+export async function generateMetadata(
+  _props: unknown,
+  parent: ResolvingMetadata
+): Promise<Metadata> {
+  const parentMeta = await parent;
+  const ogImages = parentMeta.openGraph?.images ?? [];
+
+  return {
+    title: BLOG_TITLE,
     description: BLOG_DESCRIPTION,
-    url: `${SITE_URL}/blog`,
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: BLOG_FULL_TITLE,
-    description: BLOG_DESCRIPTION,
-    creator: TWITTER_HANDLE,
-  },
-};
+    alternates: {
+      canonical: "/blog",
+    },
+    openGraph: {
+      type: "website",
+      locale: "en_IN",
+      siteName: SITE_NAME,
+      title: BLOG_FULL_TITLE,
+      description: BLOG_DESCRIPTION,
+      url: `${SITE_URL}/blog`,
+      images: ogImages,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: BLOG_FULL_TITLE,
+      description: BLOG_DESCRIPTION,
+      creator: TWITTER_HANDLE,
+      images: ogImages.map((img) => (typeof img === "string" ? img : img.url)),
+    },
+  };
+}
 
 export default async function BlogPage() {
   const [session, initialPosts, schemaPosts] = await Promise.all([

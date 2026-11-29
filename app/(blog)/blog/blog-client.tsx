@@ -9,23 +9,17 @@ import { BlogInteractions } from "@/components/blog/blog-interactions";
 import { CreatePost } from "@/components/blog/create-post";
 import { getPosts, createPostAction, deletePostAction, checkIsAdminAction } from "@/app/actions/blog";
 import { MicroPost } from "@/data/blog";
-import { LeaveScribble } from "@/components/blog/leave-scribble";
-import { CommunityScribbles } from "@/components/blog/community-scribbles";
-import { getApprovedScribblesAction } from "@/app/actions/scribble";
 
 export default function BlogClient({
   initialIsAdmin = false,
   initialPosts,
-  initialTab = "dsuryansh",
   heading = "Blog & Thoughts — Suryansh Kumar (dsuryansh)",
 }: {
   initialIsAdmin?: boolean;
   initialPosts?: MicroPost[];
-  initialTab?: "visitor" | "dsuryansh";
   heading?: string;
 }) {
   const [displayedPosts, setDisplayedPosts] = useState<MicroPost[]>(initialPosts ?? []);
-  const [activeTab, setActiveTab] = useState<"visitor" | "dsuryansh">(initialTab);
   const [isLoading, setIsLoading] = useState(initialPosts === undefined);
   const [isAdmin, setIsAdmin] = useState(initialIsAdmin);
   const skipInitialFetchRef = useRef(initialPosts !== undefined);
@@ -33,24 +27,17 @@ export default function BlogClient({
   // Easter egg admin state
   const [dsuryanshClicks, setdsuryanshClicks] = useState(0);
 
-  const [scribbles, setScribbles] = useState<any[]>([]);
-
   useEffect(() => {
     checkIsAdminAction().then((status) => {
       setIsAdmin(status);
     });
   }, []);
 
-  const fetchPosts = async (tab: "visitor" | "dsuryansh") => {
+  const fetchPosts = async () => {
     setIsLoading(true);
     try {
-      const posts = await getPosts(tab);
+      const posts = await getPosts("dsuryansh");
       setDisplayedPosts(posts as MicroPost[]);
-      
-      if (tab === "visitor") {
-        const approvedScribbles = await getApprovedScribblesAction();
-        setScribbles(approvedScribbles);
-      }
     } catch (e) {
       console.error("Failed to fetch posts", e);
     } finally {
@@ -59,31 +46,28 @@ export default function BlogClient({
   };
 
   useEffect(() => {
-    if (skipInitialFetchRef.current && activeTab === initialTab) {
+    if (skipInitialFetchRef.current) {
       skipInitialFetchRef.current = false;
-      if (activeTab === "visitor") {
-        getApprovedScribblesAction().then(setScribbles).catch(() => {});
-      }
       return;
     }
-    fetchPosts(activeTab);
-  }, [activeTab, initialTab]);
+    fetchPosts();
+  }, []);
 
   const handlePostCreated = async (newPost: MicroPost) => {
     await createPostAction({
       content: newPost.content,
-      authorName: newPost.authorName || (activeTab === "dsuryansh" ? "dsuryansh" : "Anonymous"),
+      authorName: newPost.authorName || "dsuryansh",
       media: newPost.media,
       link: newPost.link,
     });
-    await fetchPosts(activeTab);
+    await fetchPosts();
   };
 
   const handleDeletePost = async (id: string) => {
     if (!confirm("Are you sure you want to delete this post?")) return;
     try {
       await deletePostAction(id);
-      await fetchPosts(activeTab);
+      await fetchPosts();
     } catch (err) {
       console.error("Failed to delete post", err);
       alert("Failed to delete post");
@@ -91,7 +75,6 @@ export default function BlogClient({
   };
 
   const handledsuryanshClick = () => {
-    setActiveTab("dsuryansh");
     setdsuryanshClicks((prev) => prev + 1);
     if (dsuryanshClicks >= 4) {
       window.location.href = "/admin";
@@ -133,54 +116,28 @@ export default function BlogClient({
             </div>
           )}
 
-          {/* Toggle Slider */}
-          <div className="flex bg-white/5 p-1 rounded-full relative w-64 mx-auto mb-12" role="group" aria-label="Blog feed filter">
-            <motion.div 
-              aria-hidden="true"
-              className="absolute top-1 bottom-1 w-[calc(50%-4px)] bg-[#84b897] rounded-full z-0"
-              animate={{ left: activeTab === "dsuryansh" ? "4px" : "calc(50%)" }}
-              transition={{ type: "spring", stiffness: 300, damping: 25 }}
-            />
+          {/* Blog Header */}
+          <div className="flex flex-col items-center justify-center text-center mb-12">
             <button 
               type="button"
               onClick={handledsuryanshClick}
-              aria-pressed={activeTab === "dsuryansh"}
-              className={`w-1/2 py-2 text-sm font-medium z-10 transition-colors ${activeTab === "dsuryansh" ? "text-black" : "text-white/50 hover:text-white"}`}
+              className="text-3xl sm:text-4xl font-bold tracking-tight text-white hover:text-[#84b897] transition-colors focus:outline-none select-none cursor-pointer"
             >
               dsuryansh
             </button>
-            <button 
-              type="button"
-              onClick={() => setActiveTab("visitor")}
-              aria-pressed={activeTab === "visitor"}
-              className={`w-1/2 py-2 text-sm font-medium z-10 transition-colors ${activeTab === "visitor" ? "text-black" : "text-white/50 hover:text-white"}`}
-            >
-              Visitor
-            </button>
+            <p className="text-white/40 text-sm mt-2 font-medium">
+              Thoughts, updates &amp; experiments
+            </p>
           </div>
 
-          {/* Create Post Section for dsuryansh tab (Admin only) */}
-          {activeTab === "dsuryansh" && isAdmin && (
+          {/* Create Post Section (Admin only) */}
+          {isAdmin && (
             <CreatePost 
               isAdmin={true}
               defaultAuthor="dsuryansh"
               tab="dsuryansh"
               onPostCreated={handlePostCreated} 
             />
-          )}
-
-          {/* Create Post Section for Visitor tab */}
-          {activeTab === "visitor" && (
-            <>
-              <CreatePost 
-                isAdmin={isAdmin}
-                defaultAuthor={isAdmin ? "dsuryansh" : ""}
-                tab="visitor"
-                onPostCreated={handlePostCreated} 
-              />
-              <LeaveScribble />
-              <CommunityScribbles initialScribbles={scribbles} />
-            </>
           )}
 
           {/* Feed */}

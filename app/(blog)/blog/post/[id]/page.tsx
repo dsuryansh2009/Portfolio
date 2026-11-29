@@ -187,7 +187,6 @@ export default async function BlogPostPage({ params }: Props) {
       <BlogClient
         initialIsAdmin={isAdmin}
         initialPosts={initialPosts}
-        initialTab={tab}
         heading={`${headline} — ${SITE_NAME}`}
       />
     </>
