@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
+import dynamic from "next/dynamic";
 import { ArrowLeft, Pen, ArrowUp, Mail } from "lucide-react";
 import SparkleButton from "@/components/common/sparkle-button";
 import MosaicLens from "@/components/common/mosaic-lens";
@@ -12,18 +13,28 @@ import BlockTextReveal from "@/components/common/block-text-reveal";
 import MusicWidget from "@/components/common/music-widget";
 import DiscordWidget from "@/components/common/discord-widget";
 import HoverImageReveal from "@/components/common/hover-image-reveal";
-import FlipGallery from "@/components/common/flip-gallery";
 import ProjectsShowcase from "@/components/common/projects-showcase";
-import MinecraftAchievement from "@/components/common/minecraft-achievement";
 import ScrollProgress from "@/components/common/scroll-progress";
 import { useLenis } from "lenis/react";
-import { CommunityScribbles } from "@/components/blog/community-scribbles";
-import { LeaveScribble } from "@/components/blog/leave-scribble";
 import OverscrollContainer from "@/components/common/overscroll-container";
 import ClayRobot from "@/components/originkit/ui/clay-robot";
 import { motion, AnimatePresence } from "framer-motion";
 import { playRobotClickSound } from "@/lib/robot-sounds";
 import { markLoaded } from "@/lib/loading-tracker";
+import { trackSiteClick } from "@/lib/analytics-client";
+
+const FlipGallery = dynamic(() => import("@/components/common/flip-gallery"));
+const MinecraftAchievement = dynamic(
+  () => import("@/components/common/minecraft-achievement"),
+  { ssr: false }
+);
+const CommunityScribbles = dynamic(
+  () => import("@/components/blog/community-scribbles").then((mod) => mod.CommunityScribbles)
+);
+const LeaveScribble = dynamic(
+  () => import("@/components/blog/leave-scribble").then((mod) => mod.LeaveScribble),
+  { ssr: false }
+);
 
 const ROBOT_MESSAGES = [
   "Beep boop! 👋 Welcome to my portfolio!",
@@ -73,7 +84,12 @@ export default function PortfolioClient({
   const [featuredScribbles, setFeaturedScribbles] = useState<any[]>(initialScribbles);
   const [showExtras, setShowExtras] = useState(false);
   const [isScribbleOpen, setIsScribbleOpen] = useState(false);
+  const [hasOpenedScribble, setHasOpenedScribble] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const openScribbleModal = useCallback(() => {
+    setHasOpenedScribble(true);
+    setIsScribbleOpen(true);
+  }, []);
   const [showMcAchievement, setShowMcAchievement] = useState(false);
   const mcAchievementShownRef = useRef(false);
   const [robotMessage, setRobotMessage] = useState<{ text: string; xPercent: number; id: number } | null>(null);
@@ -82,6 +98,12 @@ export default function PortfolioClient({
 
   const handleRobotClick = useCallback((info: { xPercent: number }) => {
     playRobotClickSound();
+    trackSiteClick({
+      buttonKey: "clay-robot-poke",
+      label: "Clay Robot: Poke",
+      section: "home",
+      elementType: "interactive",
+    });
     if (robotMessageTimerRef.current) {
       clearTimeout(robotMessageTimerRef.current);
     }
@@ -394,6 +416,9 @@ export default function PortfolioClient({
               <button 
                 type="button"
                 onClick={openChat}
+                data-track="intro-open-chat"
+                data-track-label="Intro: Open Chat"
+                data-track-section="intro"
                 className="absolute bottom-10 animate-bounce text-white/50 hover:text-white transition-colors cursor-pointer p-3 z-20 focus:outline-none"
                 aria-label="Open chat"
               >
@@ -486,6 +511,7 @@ export default function PortfolioClient({
           </div>
           <div id="home-music-controls" className="absolute bottom-8 left-1/2 -translate-x-1/2 z-[1010] flex items-center justify-center pointer-events-auto" />
           <PredictiveArcHorizon
+            paused={(!isIntroFadingOut && introStep !== "finished") || showExtras}
             style={{
               position: "absolute",
               inset: 0,
@@ -557,6 +583,9 @@ export default function PortfolioClient({
                   setActiveFolder(null);
                   if (initialActiveFolder) window.history.pushState({}, '', '/');
                 }}
+                data-track="gallery-back-to-folders"
+                data-track-label="Gallery: Back to Folders"
+                data-track-section="gallery"
                 className="absolute top-20 md:top-8 left-4 md:left-12 z-50 flex items-center gap-2 px-4 py-2 text-white bg-white/10 hover:bg-white/20 rounded-full transition-all backdrop-blur-md"
               >
                 <ArrowLeft size={20} aria-hidden="true" />
@@ -594,6 +623,9 @@ export default function PortfolioClient({
                       <a
                         key={f.name}
                         href={`/gallery/${f.slug}`}
+                        data-track={`gallery-folder-${f.slug}`}
+                        data-track-label={`Gallery Folder: ${f.name}`}
+                        data-track-section="gallery"
                         onClick={(e) => {
                           e.preventDefault();
                           setActiveFolder(f.name);
@@ -667,7 +699,7 @@ export default function PortfolioClient({
                 }, 5000);
               }
             }}
-            className="relative z-10 w-full bg-[#000000] px-5 sm:px-8 md:px-24 py-10 pb-20 sm:pb-12 text-white"
+            className="relative z-10 w-full bg-[#000000] px-5 sm:px-8 md:px-24 py-10 pb-20 sm:pb-12 text-white [content-visibility:auto] [contain-intrinsic-size:auto_180px]"
           >
             <div className="max-w-6xl mx-auto flex flex-col gap-6 text-xs sm:text-sm">
               {/* Main Row: Links on left, Copyright & Back to Top on right */}
@@ -676,6 +708,9 @@ export default function PortfolioClient({
                 <nav aria-label="Footer links" className="flex flex-wrap items-center justify-center md:justify-start gap-x-4 sm:gap-x-5 gap-y-2">
                   <a 
                     href="mailto:dsuryansh@proton.me" 
+                    data-track="footer-email"
+                    data-track-label="Footer: Email"
+                    data-track-section="footer"
                     className="text-white/60 hover:text-white transition-colors duration-200"
                   >
                     dsuryansh@proton.me
@@ -687,6 +722,9 @@ export default function PortfolioClient({
                     href="https://github.com/dsuryansh2009" 
                     target="_blank" 
                     rel="noopener noreferrer"
+                    data-track="footer-github"
+                    data-track-label="Footer: GitHub"
+                    data-track-section="footer"
                     aria-label="GitHub — Suryansh Kumar profile (opens in new tab)"
                     className="text-white/60 hover:text-white transition-colors duration-200"
                   >
@@ -699,6 +737,9 @@ export default function PortfolioClient({
                     href="https://x.com/dsuryansh2009" 
                     target="_blank" 
                     rel="noopener noreferrer"
+                    data-track="footer-x"
+                    data-track-label="Footer: X"
+                    data-track-section="footer"
                     aria-label="X — Suryansh Kumar profile (opens in new tab)"
                     className="text-white/60 hover:text-white transition-colors duration-200"
                   >
@@ -709,6 +750,9 @@ export default function PortfolioClient({
 
                   <a
                     href="#extras"
+                    data-track="footer-leave-scribble"
+                    data-track-label="Footer: Leave a scribble"
+                    data-track-section="footer"
                     onClick={(e) => {
                       e.preventDefault();
                       window.location.hash = "#extras";
@@ -728,6 +772,9 @@ export default function PortfolioClient({
 
                   <button
                     type="button"
+                    data-track="footer-back-to-top"
+                    data-track-label="Footer: Back to top"
+                    data-track-section="footer"
                     onClick={() => {
                       if (lenis) {
                         lenis.scrollTo(0, { duration: 1.2 });
@@ -765,6 +812,9 @@ export default function PortfolioClient({
         >
           <button 
             type="button"
+            data-track="extras-back"
+            data-track-label="Extras: Back"
+            data-track-section="extras"
             onClick={() => {
               window.history.pushState({}, '', '/');
               setShowExtras(false);
@@ -783,7 +833,10 @@ export default function PortfolioClient({
               </div>
               <button
                 type="button"
-                onClick={() => setIsScribbleOpen(true)}
+                data-track="extras-add-scribble"
+                data-track-label="Extras: Add Scribble"
+                data-track-section="extras"
+                onClick={openScribbleModal}
                 className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-white text-black font-semibold text-sm hover:bg-white/90 hover:scale-105 active:scale-95 transition-all shadow-lg shadow-white/10 cursor-pointer"
               >
                 <Pen size={16} aria-hidden="true" />
@@ -798,7 +851,10 @@ export default function PortfolioClient({
                 <p className="text-white/60 mb-5 text-sm">No featured scribbles available yet. Be the first to leave one!</p>
                 <button
                   type="button"
-                  onClick={() => setIsScribbleOpen(true)}
+                  data-track="extras-add-scribble"
+                  data-track-label="Extras: Add Scribble"
+                  data-track-section="extras"
+                  onClick={openScribbleModal}
                   className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-white text-black font-semibold text-sm hover:bg-white/90 hover:scale-105 active:scale-95 transition-all shadow-lg shadow-white/10 cursor-pointer"
                 >
                   <Pen size={16} aria-hidden="true" />
@@ -810,15 +866,19 @@ export default function PortfolioClient({
         </section>
       )}
 
-      <LeaveScribble
-        variant="modal-only"
-        isOpen={isScribbleOpen}
-        onOpenChange={setIsScribbleOpen}
-      />
-      <MinecraftAchievement
-        show={showMcAchievement}
-        onDone={() => setShowMcAchievement(false)}
-      />
+      {hasOpenedScribble && (
+        <LeaveScribble
+          variant="modal-only"
+          isOpen={isScribbleOpen}
+          onOpenChange={setIsScribbleOpen}
+        />
+      )}
+      {showMcAchievement && (
+        <MinecraftAchievement
+          show={showMcAchievement}
+          onDone={() => setShowMcAchievement(false)}
+        />
+      )}
     </div>
   );
 }

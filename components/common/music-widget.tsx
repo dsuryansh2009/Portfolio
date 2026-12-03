@@ -54,14 +54,21 @@ export default function MusicWidget() {
           const artistText = typeof recent.artist === "object" ? recent.artist["#text"] : String(recent.artist || "");
           const albumText = typeof recent.album === "object" ? recent.album?.["#text"] : String(recent.album || "");
           const images = Array.isArray(recent.image) ? recent.image : [];
-          const imgUrl = images[3]?.["#text"] || images[2]?.["#text"] || images[0]?.["#text"] || DEFAULT_TRACK.image;
+          const imgUrl =
+            images[3]?.["#text"] ||
+            images[2]?.["#text"] ||
+            images[1]?.["#text"] ||
+            images[0]?.["#text"] ||
+            DEFAULT_TRACK.image;
 
           setTrack({
             name: recent.name || DEFAULT_TRACK.name,
             artist: artistText || DEFAULT_TRACK.artist,
             album: albumText || DEFAULT_TRACK.album,
             image: imgUrl, 
-            nowPlaying: recent["@attr"]?.nowplaying === "true",
+            nowPlaying:
+              recent["@attr"]?.nowplaying === "true" ||
+              recent["@attr"]?.nowplaying === true,
             timestamp: recent.date?.uts,
             username: data.username || "d_suryansh"
           });
@@ -93,6 +100,9 @@ export default function MusicWidget() {
       href={`https://last.fm/user/${track.username}`}
       target="_blank"
       rel="noopener noreferrer"
+      data-track="widget-lastfm"
+      data-track-label="Widget: Last.fm Profile"
+      data-track-section="home"
       aria-label={`Last.fm music activity for ${track.username}: ${track.nowPlaying ? "Now Playing" : "Last Played"} ${track.name} by ${track.artist}`}
       initial={{ opacity: 0, y: 20, scale: 1 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}

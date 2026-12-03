@@ -1,10 +1,14 @@
 "use client";
 
-import { useState, useRef } from "react";
-import { ReactSketchCanvas, ReactSketchCanvasRef } from "react-sketch-canvas";
+import { useState, useRef, lazy, Suspense } from "react";
+import type { ReactSketchCanvasRef } from "react-sketch-canvas";
 import { uploadScribbleAction } from "@/app/actions/scribble";
 import { Pen, Eraser, Undo2, Redo2, Trash2, X, Send, Palette } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+
+const LazyReactSketchCanvas = lazy(() =>
+  import("react-sketch-canvas").then((mod) => ({ default: mod.ReactSketchCanvas }))
+);
 
 interface LeaveScribbleProps {
   variant?: "card" | "button" | "modal-only";
@@ -219,16 +223,18 @@ export function LeaveScribble({
                   className="bg-zinc-900 rounded-xl overflow-hidden border border-white/5 shadow-inner touch-none select-none relative" 
                   style={{ height: "400px" }}
                 >
-                  <ReactSketchCanvas
-                    ref={canvasRef}
-                    strokeWidth={strokeWidth}
-                    strokeColor={strokeColor}
-                    eraserWidth={strokeWidth * 2}
-                    canvasColor="transparent"
-                    withTimestamp={false}
-                    className="w-full h-full cursor-crosshair"
-                    style={{ border: 'none' }}
-                  />
+                  <Suspense fallback={null}>
+                    <LazyReactSketchCanvas
+                      ref={canvasRef}
+                      strokeWidth={strokeWidth}
+                      strokeColor={strokeColor}
+                      eraserWidth={strokeWidth * 2}
+                      canvasColor="transparent"
+                      withTimestamp={false}
+                      className="w-full h-full cursor-crosshair"
+                      style={{ border: 'none' }}
+                    />
+                  </Suspense>
                 </div>
               </div>
 
@@ -253,6 +259,9 @@ export function LeaveScribble({
                     type="button"
                     onClick={handleSubmit}
                     disabled={isSubmitting}
+                    data-track="scribble-submit"
+                    data-track-label="Scribble: Submit Drawing"
+                    data-track-section="extras"
                     className="w-full sm:w-auto bg-white text-black px-6 py-2 rounded-lg font-semibold hover:bg-white/90 transition-colors flex items-center justify-center gap-2 text-sm disabled:opacity-50"
                   >
                     {isSubmitting ? (

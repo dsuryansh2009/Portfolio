@@ -72,6 +72,8 @@ export default function Navbar({ hidden = false }: { hidden?: boolean } = {}) {
   useEffect(() => {
     // Create the audio object ONLY ONCE on mount
     const audio = new Audio();
+    // Defer downloading ~8 MB MP3 files until the user explicitly starts playback
+    audio.preload = "none";
     audio.src = PLAYLIST[0]; // Set initial track
     audioRef.current = audio;
     
@@ -208,8 +210,10 @@ export default function Navbar({ hidden = false }: { hidden?: boolean } = {}) {
       return false;
     };
     if (updateTarget()) return;
+    let attempts = 0;
     const interval = setInterval(() => {
-      if (updateTarget()) {
+      attempts++;
+      if (updateTarget() || attempts >= 25) {
         clearInterval(interval);
       }
     }, 200);
@@ -226,6 +230,23 @@ export default function Navbar({ hidden = false }: { hidden?: boolean } = {}) {
       setIsVisible(true);
       return;
     }
+
+    let cachedMaxScroll = Math.max(
+      0,
+      document.documentElement.scrollHeight - window.innerHeight
+    );
+    const updateMaxScroll = () => {
+      cachedMaxScroll = Math.max(
+        0,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+    };
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(updateMaxScroll)
+        : null;
+    ro?.observe(document.documentElement);
+    window.addEventListener("resize", updateMaxScroll, { passive: true });
 
     // Set initial position
     lastScrollY.current = window.scrollY;
@@ -245,8 +266,7 @@ export default function Navbar({ hidden = false }: { hidden?: boolean } = {}) {
             setIsAtTop(false);
 
             // Ignore overscroll bouncing at bottom of page
-            const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-            if (currentScrollY > maxScroll) {
+            if (currentScrollY > cachedMaxScroll) {
               ticking = false;
               return;
             }
@@ -271,7 +291,11 @@ export default function Navbar({ hidden = false }: { hidden?: boolean } = {}) {
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", updateMaxScroll);
+      window.removeEventListener("scroll", handleScroll);
+    };
   }, [pathname]);
 
   return (
@@ -330,6 +354,9 @@ export default function Navbar({ hidden = false }: { hidden?: boolean } = {}) {
               <li key={section.name}>
                 <Link
                   href={section.href}
+                  data-track={`nav-${section.name.toLowerCase()}`}
+                  data-track-label={`Navbar: ${section.name}`}
+                  data-track-section="navbar"
                   className="text-white/50 hover:text-white transition-colors duration-300 text-xs md:text-sm tracking-[0.2em] uppercase font-medium whitespace-nowrap"
                 >
                   {section.name}
@@ -380,6 +407,10 @@ export default function Navbar({ hidden = false }: { hidden?: boolean } = {}) {
             <button 
               type="button"
               onClick={handlePrev}
+              data-track="music-prev"
+              data-track-label="Music Player: Previous Track"
+              data-track-section="music-player"
+              data-track-type="control"
               className="text-white/50 hover:text-white transition-colors duration-300 p-2.5 -m-2.5 touch-manipulation min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer"
               aria-label="Previous Track"
             >
@@ -389,6 +420,10 @@ export default function Navbar({ hidden = false }: { hidden?: boolean } = {}) {
             <button 
               type="button"
               onClick={toggleMusic}
+              data-track="music-toggle"
+              data-track-label={isPlaying ? "Music Player: Pause" : "Music Player: Play"}
+              data-track-section="music-player"
+              data-track-type="control"
               className="flex items-center justify-center min-w-[44px] min-h-[44px] text-white/50 hover:text-white transition-colors duration-300 touch-manipulation cursor-pointer"
               aria-label={isPlaying ? "Pause music" : "Play music"}
               aria-pressed={isPlaying}
@@ -400,6 +435,10 @@ export default function Navbar({ hidden = false }: { hidden?: boolean } = {}) {
               type="button"
               id="next-track-btn"
               onClick={handleNext}
+              data-track="music-next"
+              data-track-label="Music Player: Next Track"
+              data-track-section="music-player"
+              data-track-type="control"
               className="text-white/50 hover:text-white transition-colors duration-300 p-2.5 -m-2.5 touch-manipulation min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer"
               aria-label="Next Track"
             >

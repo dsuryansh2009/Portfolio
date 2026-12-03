@@ -160,3 +160,41 @@ model Scribble {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 }
+
+// --- Analytics Models ---
+model AnalyticsVisit {
+  id           String           @id @default(uuid())
+  sessionId    String
+  path         String
+  referrer     String?
+  deviceType   String           @default("desktop")
+  viewport     String?
+  durationMs   Int              @default(0)
+  clickCount   Int              @default(0)
+  startedAt    DateTime         @default(now())
+  lastActiveAt DateTime         @updatedAt
+  clicks       AnalyticsClick[]
+
+  @@index([startedAt(sort: Desc)])
+  @@index([sessionId])
+  @@index([path])
+}
+
+model AnalyticsClick {
+  id          String         @id @default(uuid())
+  visitId     String
+  visit       AnalyticsVisit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  sessionId   String
+  path        String
+  section     String?
+  elementType String         @default("button")
+  buttonKey   String
+  label       String
+  targetHref  String?
+  clickedAt   DateTime       @default(now())
+
+  @@index([clickedAt(sort: Desc)])
+  @@index([visitId])
+  @@index([buttonKey])
+  @@index([sessionId])
+}

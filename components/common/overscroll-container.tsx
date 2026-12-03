@@ -99,6 +99,23 @@ export default function OverscrollContainer({
       return;
     }
 
+    let cachedMaxScroll = Math.max(
+      0,
+      document.documentElement.scrollHeight - window.innerHeight
+    );
+    const updateMaxScroll = () => {
+      cachedMaxScroll = Math.max(
+        0,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+    };
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(updateMaxScroll)
+        : null;
+    ro?.observe(document.documentElement);
+    window.addEventListener("resize", updateMaxScroll, { passive: true });
+
     const isInteractiveElement = (target: HTMLElement | null) => {
       if (!target) return false;
       return !!target.closest(
@@ -112,9 +129,7 @@ export default function OverscrollContainer({
       if (isInteractiveElement(e.target as HTMLElement)) return;
 
       const scrollY = lenis ? lenis.scroll : window.scrollY;
-      const maxScroll = lenis
-        ? lenis.limit
-        : Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      const maxScroll = lenis ? lenis.limit : cachedMaxScroll;
 
       const isAtTop = scrollY <= 1;
       const isAtBottom = scrollY >= Math.max(0, maxScroll - 2);
@@ -179,9 +194,7 @@ export default function OverscrollContainer({
       touchDirectionRef.current = "none";
 
       const scrollY = lenis ? lenis.scroll : window.scrollY;
-      const maxScroll = lenis
-        ? lenis.limit
-        : Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      const maxScroll = lenis ? lenis.limit : cachedMaxScroll;
 
       if (scrollY <= 1) {
         touchDirectionRef.current = "top";
@@ -204,9 +217,7 @@ export default function OverscrollContainer({
       }
 
       const scrollY = lenis ? lenis.scroll : window.scrollY;
-      const maxScroll = lenis
-        ? lenis.limit
-        : Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      const maxScroll = lenis ? lenis.limit : cachedMaxScroll;
 
       if (touchDirectionRef.current === "none") {
         if (scrollY <= 1 && diffY > 0) {
@@ -253,6 +264,8 @@ export default function OverscrollContainer({
     window.addEventListener("touchcancel", handleTouchEnd, { passive: true });
 
     return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", updateMaxScroll);
       window.removeEventListener("wheel", handleWheel);
       window.removeEventListener("touchstart", handleTouchStart);
       window.removeEventListener("touchmove", handleTouchMove);

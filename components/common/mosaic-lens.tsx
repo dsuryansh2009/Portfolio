@@ -283,10 +283,26 @@ function fieldTarget(gl: WebGL2RenderingContext) {
 
 function trackPointer(root: HTMLElement) {
   const p = { tx: 0, ty: 0, inside: false, seen: false };
+  let rect: DOMRect | null = null;
+  let sx = 1;
+  let sy = 1;
+  let rectDirty = true;
+
+  const invalidate = () => {
+    rectDirty = true;
+  };
+  const ro =
+    typeof ResizeObserver !== "undefined" ? new ResizeObserver(invalidate) : null;
+  ro?.observe(root);
+
   const read = (e: PointerEvent) => {
-    const r = root.getBoundingClientRect();
-    const sx = root.offsetWidth / (r.width || 1);
-    const sy = root.offsetHeight / (r.height || 1);
+    if (rectDirty || !rect) {
+      rect = root.getBoundingClientRect();
+      sx = root.offsetWidth / (rect.width || 1);
+      sy = root.offsetHeight / (rect.height || 1);
+      rectDirty = false;
+    }
+    const r = rect;
     p.tx = (e.clientX - r.left) * sx;
     p.ty = (e.clientY - r.top) * sy;
     p.inside =
@@ -298,12 +314,17 @@ function trackPointer(root: HTMLElement) {
   };
   window.addEventListener("pointermove", read, { passive: true });
   window.addEventListener("pointerdown", read, { passive: true });
+  window.addEventListener("resize", invalidate, { passive: true });
+  window.addEventListener("scroll", invalidate, { passive: true, capture: true });
   document.addEventListener("pointerout", out);
   return {
     p,
     dispose() {
+      ro?.disconnect();
       window.removeEventListener("pointermove", read);
       window.removeEventListener("pointerdown", read);
+      window.removeEventListener("resize", invalidate);
+      window.removeEventListener("scroll", invalidate, { capture: true });
       document.removeEventListener("pointerout", out);
     },
   };
@@ -421,18 +442,84 @@ function OriginkitBaseMosaicLens(props: MosaicLensProps) {
     let last = -1;
     let clock = 0;
     let hasMarkedLoaded = false;
+    let disposed = false;
+    let pageVisible = typeof document === "undefined" || document.visibilityState !== "hidden";
+    let isIntersecting = true;
+    let contentSkipped = false;
+
+    let cw = canvas.clientWidth || 1200;
+    let ch = canvas.clientHeight || 800;
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver((entries) => {
+            const entry = entries[0];
+            if (!entry) return;
+            cw = entry.contentRect.width || 1200;
+            ch = entry.contentRect.height || 800;
+          })
+        : null;
+    ro?.observe(canvas);
+
+    let lastC1Str = "";
+    let lastC2Str = "";
+    let lastBgStr = "";
+    let c1: RGB = color(DEFAULTS.color1, DEFAULTS.color1);
+    let c2: RGB = color(DEFAULTS.color2, DEFAULTS.color2);
+    let bg: RGB = color(DEFAULTS.background, DEFAULTS.background);
+    let bgLum = 0.2126 * bg[0] + 0.7152 * bg[1] + 0.0722 * bg[2];
+
+    const startLoop = () => {
+      if (disposed || raf !== 0) return;
+      if (!pageVisible || !isIntersecting || contentSkipped) return;
+      last = -1;
+      raf = requestAnimationFrame(render);
+    };
+
+    const stopLoop = () => {
+      if (raf !== 0) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+
+    const io =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(
+            (entries) => {
+              const e = entries[entries.length - 1];
+              if (!e) return;
+              isIntersecting = e.isIntersecting;
+              if (isIntersecting) startLoop();
+              else stopLoop();
+            },
+            { threshold: 0 }
+          )
+        : null;
+    io?.observe(canvas);
+
+    const onVisibilityChange = () => {
+      pageVisible = document.visibilityState !== "hidden";
+      if (pageVisible) startLoop();
+      else stopLoop();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    const onContentVisibility = (ev: Event) => {
+      contentSkipped = !!(ev as Event & { skipped?: boolean }).skipped;
+      if (!contentSkipped) startLoop();
+      else stopLoop();
+    };
+    root.addEventListener("contentvisibilityautostatechange", onContentVisibility);
 
     const render = (now: number) => {
-      raf = requestAnimationFrame(render);
-      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      raf = 0;
+      if (disposed || !pageVisible || !isIntersecting || contentSkipped) return;
       const dt = last < 0 ? 0 : clampN((now - last) / 1000, 0, 0.05);
       last = now;
       const v = vRef.current;
       clock = (clock + dt * v.speed) % 3600;
 
       const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
-      const cw = canvas.clientWidth || 1200;
-      const ch = canvas.clientHeight || 800;
       const bw = Math.max(1, Math.round(cw * dpr));
       const bh = Math.max(1, Math.round(ch * dpr));
       if (canvas.width !== bw || canvas.height !== bh) {
@@ -451,10 +538,19 @@ function OriginkitBaseMosaicLens(props: MosaicLensProps) {
       mx += (ptr.tx - mx) * k;
       my += (ptr.ty - my) * k;
 
-      const c1 = color(v.color1, DEFAULTS.color1);
-      const c2 = color(v.color2, DEFAULTS.color2);
-      const bg = color(v.background, DEFAULTS.background);
-      const bgLum = 0.2126 * bg[0] + 0.7152 * bg[1] + 0.0722 * bg[2];
+      if (v.color1 !== lastC1Str) {
+        lastC1Str = v.color1;
+        c1 = color(v.color1, DEFAULTS.color1);
+      }
+      if (v.color2 !== lastC2Str) {
+        lastC2Str = v.color2;
+        c2 = color(v.color2, DEFAULTS.color2);
+      }
+      if (v.background !== lastBgStr) {
+        lastBgStr = v.background;
+        bg = color(v.background, DEFAULTS.background);
+        bgLum = 0.2126 * bg[0] + 0.7152 * bg[1] + 0.0722 * bg[2];
+      }
 
       const sx = bw / cw;
       const sy = bh / ch;
@@ -490,11 +586,19 @@ function OriginkitBaseMosaicLens(props: MosaicLensProps) {
         hasMarkedLoaded = true;
         markLoaded("mosaic_lens");
       }
+      if (!disposed && pageVisible && isIntersecting && !contentSkipped) {
+        raf = requestAnimationFrame(render);
+      }
     };
 
-    raf = requestAnimationFrame(render);
+    startLoop();
     return () => {
-      cancelAnimationFrame(raf);
+      disposed = true;
+      stopLoop();
+      ro?.disconnect();
+      io?.disconnect();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      root.removeEventListener("contentvisibilityautostatechange", onContentVisibility);
       pointer.dispose();
       target.dispose();
       gl.deleteVertexArray(vao);

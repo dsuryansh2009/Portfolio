@@ -83,6 +83,9 @@ export function CommunityScribbles({
                 type="button"
                 whileTap={{ scale: 0.8 }}
                 onClick={() => handleLike(scribble.id)}
+                data-track={`scribble-like-${scribble.id}`}
+                data-track-label={`Like Scribble: ${scribble.nickname}`}
+                data-track-section="extras"
                 aria-label={`Like scribble by ${scribble.nickname} (${scribble.likes} likes)`}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 hover:bg-white/10 text-white/70 hover:text-red-400 transition-colors"
               >

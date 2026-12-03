@@ -1,10 +1,12 @@
-import { getPosts } from "@/app/actions/blog"
-import BlogClient from "./client"
+import { requireAdminOrRedirect } from "@/lib/admin-auth";
+import { getAdminBlogPostsAction } from "@/app/actions/blog";
+import BlogClient from "./client";
+
+export const dynamic = "force-dynamic";
 
 export default async function AdminBlogPage() {
-  const adminPosts = await getPosts("dsuryansh")
-  const visitorPosts = await getPosts("visitor")
-  const allPosts = [...adminPosts, ...visitorPosts].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+  await requireAdminOrRedirect();
+  const allPosts = await getAdminBlogPostsAction();
 
-  return <BlogClient initialPosts={allPosts} />
+  return <BlogClient initialPosts={allPosts} />;
 }

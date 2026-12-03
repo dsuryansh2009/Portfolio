@@ -1,8 +1,8 @@
-"use server"
+"use server";
 
-import { prisma } from "@/lib/prisma"
-import { auth } from "@/lib/auth"
-import { revalidatePath } from "next/cache"
+import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/admin-auth";
+import { revalidatePath } from "next/cache";
 
 export async function getAbout() {
   const about = await prisma.about.findFirst({
@@ -12,18 +12,18 @@ export async function getAbout() {
 }
 
 export async function updateAbout(title: string, paragraphs: string[]) {
-  const session = await auth();
-  if (!session || session.user?.email !== process.env.ADMIN_EMAIL) {
-    throw new Error("Unauthorized");
-  }
+  await requireAdmin();
 
+  const cleanedParagraphs = paragraphs.map((p) => p.trim()).filter(Boolean);
   const about = await prisma.about.create({
     data: {
-      title,
-      paragraphs,
+      title: title.trim() || "About Me",
+      paragraphs: cleanedParagraphs,
     },
   });
 
   revalidatePath("/");
+  revalidatePath("/admin/about");
+  revalidatePath("/admin");
   return about;
 }

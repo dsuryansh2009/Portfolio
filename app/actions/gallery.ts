@@ -2,7 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { v2 as cloudinary } from "cloudinary";
-import { auth } from "@/lib/auth";
+import { requireAdmin } from "@/lib/admin-auth";
 import { revalidatePath } from "next/cache";
 
 cloudinary.config({
@@ -11,7 +11,10 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
+let hasCheckedSeedFolders = false;
+
 async function ensureSeedFolders() {
+  if (hasCheckedSeedFolders) return;
   const count = await prisma.galleryFolder.count();
   if (count === 0) {
     const defaultFolders = [
@@ -50,6 +53,7 @@ async function ensureSeedFolders() {
       }
     }
   }
+  hasCheckedSeedFolders = true;
 }
 
 export async function getFolders() {
@@ -78,12 +82,14 @@ export async function getFolderBySlug(slug: string) {
   });
 }
 
-export async function createFolderAction(data: { name: string, description?: string }) {
-  const session = await auth();
-  if (!session || session.user?.email !== process.env.ADMIN_EMAIL) throw new Error("Unauthorized");
-  
+export async function createFolderAction(data: { name: string, description?: string, coverImage?: string }) {
+  await requireAdmin();
+
   const slug = data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
-  
+  if (!slug) {
+    throw new Error("Folder name must contain letters or numbers");
+  }
+
   // check if slug exists
   const existing = await prisma.galleryFolder.findUnique({ where: { slug } });
   if (existing) {
@@ -92,26 +98,27 @@ export async function createFolderAction(data: { name: string, description?: str
 
   const folder = await prisma.galleryFolder.create({
     data: {
-      name: data.name,
+      name: data.name.trim(),
       slug,
-      description: data.description,
+      description: data.description?.trim() || null,
+      coverImage: data.coverImage?.trim() || null,
     }
   });
   revalidatePath("/");
   revalidatePath("/admin/gallery");
+  revalidatePath("/admin");
   revalidatePath("/sitemap.xml");
   return folder;
 }
 
 export async function updateFolderAction(id: string, data: { name?: string, description?: string, coverImage?: string }) {
-  const session = await auth();
-  if (!session || session.user?.email !== process.env.ADMIN_EMAIL) throw new Error("Unauthorized");
+  await requireAdmin();
 
   let slug;
   if (data.name) {
     slug = data.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
   }
-  
+
   const updated = await prisma.galleryFolder.update({
     where: { id },
     data: {
@@ -121,35 +128,36 @@ export async function updateFolderAction(id: string, data: { name?: string, desc
   });
   revalidatePath("/");
   revalidatePath("/admin/gallery");
+  revalidatePath("/admin");
   revalidatePath("/sitemap.xml");
   return updated;
 }
 
 export async function deleteFolderAction(id: string) {
-  const session = await auth();
-  if (!session || session.user?.email !== process.env.ADMIN_EMAIL) throw new Error("Unauthorized");
+  await requireAdmin();
 
   // Cloudinary image deletion should ideally happen here, but for now we'll just delete from DB.
   // We can fetch all images first to delete from Cloudinary.
   const images = await prisma.galleryImage.findMany({ where: { folderId: id } });
   for (const img of images) {
+    if (img.cloudinaryPublicId === "seeded") continue;
     try {
       await cloudinary.uploader.destroy(img.cloudinaryPublicId);
     } catch (e) {
       console.error("Failed to delete from cloudinary", e);
     }
   }
-  
+
   const deleted = await prisma.galleryFolder.delete({ where: { id } });
   revalidatePath("/");
   revalidatePath("/admin/gallery");
+  revalidatePath("/admin");
   revalidatePath("/sitemap.xml");
   return deleted;
 }
 
 export async function getCloudinarySignatureAction() {
-  const session = await auth();
-  if (!session || session.user?.email !== process.env.ADMIN_EMAIL) throw new Error("Unauthorized");
+  await requireAdmin();
 
   const timestamp = Math.round(new Date().getTime() / 1000);
   const signature = cloudinary.utils.api_sign_request(
@@ -174,18 +182,17 @@ export async function saveGalleryImageAction(data: {
   width: number;
   height: number;
 }) {
-  const session = await auth();
-  if (!session || session.user?.email !== process.env.ADMIN_EMAIL) throw new Error("Unauthorized");
+  await requireAdmin();
 
   const img = await prisma.galleryImage.create({ data });
   revalidatePath("/");
   revalidatePath("/admin/gallery");
+  revalidatePath("/admin");
   return img;
 }
 
 export async function updateImageAction(id: string, data: { title?: string, description?: string }) {
-  const session = await auth();
-  if (!session || session.user?.email !== process.env.ADMIN_EMAIL) throw new Error("Unauthorized");
+  await requireAdmin();
 
   const img = await prisma.galleryImage.update({
     where: { id },
@@ -197,27 +204,28 @@ export async function updateImageAction(id: string, data: { title?: string, desc
 }
 
 export async function deleteImageAction(id: string) {
-  const session = await auth();
-  if (!session || session.user?.email !== process.env.ADMIN_EMAIL) throw new Error("Unauthorized");
+  await requireAdmin();
 
   const image = await prisma.galleryImage.findUnique({ where: { id } });
   if (!image) throw new Error("Image not found");
 
-  try {
-    await cloudinary.uploader.destroy(image.cloudinaryPublicId);
-  } catch (e) {
-    console.error("Failed to delete from cloudinary", e);
+  if (image.cloudinaryPublicId !== "seeded") {
+    try {
+      await cloudinary.uploader.destroy(image.cloudinaryPublicId);
+    } catch (e) {
+      console.error("Failed to delete from cloudinary", e);
+    }
   }
 
   const deleted = await prisma.galleryImage.delete({ where: { id } });
   revalidatePath("/");
   revalidatePath("/admin/gallery");
+  revalidatePath("/admin");
   return deleted;
 }
 
 export async function reorderFoldersAction(folderIds: string[]) {
-  const session = await auth();
-  if (!session || session.user?.email !== process.env.ADMIN_EMAIL) throw new Error("Unauthorized");
+  await requireAdmin();
 
   // Update displayOrder based on array index
   for (let i = 0; i < folderIds.length; i++) {
@@ -226,11 +234,12 @@ export async function reorderFoldersAction(folderIds: string[]) {
       data: { displayOrder: i }
     });
   }
+  revalidatePath("/");
+  revalidatePath("/admin/gallery");
 }
 
 export async function reorderImagesAction(imageIds: string[]) {
-  const session = await auth();
-  if (!session || session.user?.email !== process.env.ADMIN_EMAIL) throw new Error("Unauthorized");
+  await requireAdmin();
 
   for (let i = 0; i < imageIds.length; i++) {
     await prisma.galleryImage.update({

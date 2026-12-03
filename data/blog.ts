@@ -1,9 +1,21 @@
+export interface MicroPostComment {
+  id: string;
+  authorName: string;
+  text: string;
+  timestamp: string;
+  likes: number;
+  dislikes: number;
+}
+
 export interface MicroPost {
   id: string;
   content: string;
   date: string;
   createdAtIso?: string;
   authorName?: string;
+  likes?: number;
+  dislikes?: number;
+  comments?: MicroPostComment[];
   media?: {
     type: "image" | "video" | "audio" | "pdf";
     url: string;

@@ -1,7 +1,7 @@
 import type { Metadata, ResolvingMetadata } from "next";
 import BlogClient from "./blog-client";
-import { auth } from "@/lib/auth";
-import { getCachedPosts, getRecentPostsForSchema } from "@/lib/queries";
+import { isAdminSession } from "@/lib/admin-auth";
+import { getCachedPosts } from "@/lib/queries";
 import {
   AUTHOR_HANDLE,
   AUTHOR_NAME,
@@ -52,15 +52,10 @@ export async function generateMetadata(
 }
 
 export default async function BlogPage() {
-  const [session, initialPosts, schemaPosts] = await Promise.all([
-    auth(),
+  const [isAdmin, initialPosts] = await Promise.all([
+    isAdminSession(),
     getCachedPosts("dsuryansh"),
-    getRecentPostsForSchema(),
   ]);
-
-  const isAdmin = !!(
-    session?.user?.email && session.user.email === process.env.ADMIN_EMAIL
-  );
 
   const blogUrl = `${SITE_URL}/blog`;
 
@@ -77,24 +72,25 @@ export default async function BlogPage() {
         isPartOf: { "@id": WEBSITE_ID },
         author: { "@id": PERSON_ID },
         publisher: { "@id": PERSON_ID },
-        blogPost: schemaPosts.map((post) => {
+        blogPost: initialPosts.slice(0, 10).map((post) => {
           const isSiteOwner =
             !post.authorName ||
             post.authorName.toLowerCase() === AUTHOR_HANDLE ||
             post.authorName.toLowerCase() === "suryansh";
           const linkObj = post.link as { title?: string; url?: string } | null;
+          const createdDate = post.createdAtIso ? new Date(post.createdAtIso) : new Date();
 
           return {
             "@type": "BlogPosting",
             headline: buildPostTitle(
               post.content,
               post.authorName,
-              post.createdAt,
+              createdDate,
               linkObj?.title
             ),
             articleBody: post.content,
-            datePublished: post.createdAt.toISOString(),
-            dateModified: (post.updatedAt || post.createdAt).toISOString(),
+            datePublished: createdDate.toISOString(),
+            dateModified: createdDate.toISOString(),
             author: isSiteOwner
               ? { "@id": PERSON_ID }
               : {

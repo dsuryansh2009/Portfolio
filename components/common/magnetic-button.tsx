@@ -9,9 +9,20 @@ interface MagneticButtonProps {
   href?: string;
   onClick?: () => void;
   className?: string;
+  trackKey?: string;
+  trackLabel?: string;
+  trackSection?: string;
 }
 
-export default function MagneticButton({ children, href, onClick, className = "" }: MagneticButtonProps) {
+export default function MagneticButton({
+  children,
+  href,
+  onClick,
+  className = "",
+  trackKey,
+  trackLabel,
+  trackSection,
+}: MagneticButtonProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ x: 0, y: 0 });
 
@@ -47,11 +58,24 @@ export default function MagneticButton({ children, href, onClick, className = ""
       className="relative p-4 md:p-8 inline-block" // Extra padding increases the magnetic catch area
     >
       {href ? (
-        <Link href={href} onClick={onClick}>
+        <Link
+          href={href}
+          onClick={onClick}
+          data-track={trackKey}
+          data-track-label={trackLabel}
+          data-track-section={trackSection}
+        >
           {content}
         </Link>
       ) : (
-        <button onClick={onClick} className="outline-none focus:outline-none">
+        <button
+          type="button"
+          onClick={onClick}
+          data-track={trackKey}
+          data-track-label={trackLabel}
+          data-track-section={trackSection}
+          className="outline-none focus:outline-none"
+        >
           {content}
         </button>
       )}

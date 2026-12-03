@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/admin-auth";
 import { v2 as cloudinary } from "cloudinary";
 import { revalidatePath } from "next/cache";
 
@@ -20,10 +21,12 @@ export async function uploadScribbleAction(dataUri: string, nickname: string) {
       data: {
         imageUrl: uploadResult.secure_url,
         nickname: nickname.trim() || "Anonymous",
-        approved: false, // Default to false
+        approved: false,
       },
     });
 
+    revalidatePath("/admin/scribbles");
+    revalidatePath("/admin");
     return { success: true, scribble };
   } catch (error) {
     console.error("Failed to upload scribble:", error);
@@ -73,6 +76,7 @@ export async function likeScribbleAction(id: string) {
 // --- Admin Actions ---
 
 export async function getAllScribblesAction() {
+  await requireAdmin();
   try {
     const scribbles = await prisma.scribble.findMany({
       orderBy: { createdAt: "desc" },
@@ -85,12 +89,14 @@ export async function getAllScribblesAction() {
 }
 
 export async function toggleScribbleApprovalAction(id: string, approved: boolean) {
+  await requireAdmin();
   try {
     await prisma.scribble.update({
       where: { id },
       data: { approved },
     });
     revalidatePath("/admin/scribbles");
+    revalidatePath("/admin");
     revalidatePath("/blog");
     return { success: true };
   } catch (error) {
@@ -100,12 +106,14 @@ export async function toggleScribbleApprovalAction(id: string, approved: boolean
 }
 
 export async function toggleScribbleFeatureAction(id: string, isFeatured: boolean) {
+  await requireAdmin();
   try {
     await prisma.scribble.update({
       where: { id },
       data: { isFeatured },
     });
     revalidatePath("/admin/scribbles");
+    revalidatePath("/admin");
     revalidatePath("/blog");
     revalidatePath("/");
     return { success: true };
@@ -116,12 +124,15 @@ export async function toggleScribbleFeatureAction(id: string, isFeatured: boolea
 }
 
 export async function deleteScribbleAction(id: string) {
+  await requireAdmin();
   try {
     await prisma.scribble.delete({
       where: { id },
     });
     revalidatePath("/admin/scribbles");
+    revalidatePath("/admin");
     revalidatePath("/blog");
+    revalidatePath("/");
     return { success: true };
   } catch (error) {
     console.error("Failed to delete scribble:", error);

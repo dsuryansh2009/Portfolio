@@ -100,6 +100,8 @@ function OriginkitBaseDotCursor(props: DotCursorProps) {
     trailThickness,
   });
 
+  const wakeRef = useRef<() => void>(() => {});
+
   useEffect(() => {
     live.current = {
       headColor,
@@ -108,6 +110,7 @@ function OriginkitBaseDotCursor(props: DotCursorProps) {
       trailLength,
       trailThickness,
     };
+    wakeRef.current();
   }, [headColor, trailColor, size, trailLength, trailThickness]);
 
   const labelFont = { ...DEFAULT_LABEL_FONT, ...props.labelFont };
@@ -121,24 +124,26 @@ function OriginkitBaseDotCursor(props: DotCursorProps) {
 
     let w = 1;
     let h = 1;
+    let cachedRect: DOMRect | null = null;
+    let cachedSx = 1;
+    let cachedSy = 1;
+    let rectDirty = true;
+    let disposed = false;
 
-    const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      w = Math.max(1, host.clientWidth);
-      h = Math.max(1, host.clientHeight);
-      canvas.width = Math.max(1, Math.floor(w * dpr));
-      canvas.height = Math.max(1, Math.floor(h * dpr));
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const refreshHostRect = () => {
+      const rect = host.getBoundingClientRect();
+      cachedRect = rect;
+      cachedSx = rect.width > 0 ? host.clientWidth / rect.width : 1;
+      cachedSy = rect.height > 0 ? host.clientHeight / rect.height : 1;
+      rectDirty = false;
     };
-    resize();
 
     const localize = (clientX: number, clientY: number) => {
-      const rect = host.getBoundingClientRect();
-      const sx = rect.width > 0 ? host.clientWidth / rect.width : 1;
-      const sy = rect.height > 0 ? host.clientHeight / rect.height : 1;
+      if (rectDirty || !cachedRect) refreshHostRect();
+      const rect = cachedRect!;
       return {
-        x: (clientX - rect.left) * sx,
-        y: (clientY - rect.top) * sy,
+        x: (clientX - rect.left) * cachedSx,
+        y: (clientY - rect.top) * cachedSy,
         over:
           clientX >= rect.left &&
           clientX <= rect.right &&
@@ -178,6 +183,41 @@ function OriginkitBaseDotCursor(props: DotCursorProps) {
     let inside = false;
     let hitX = 0;
     let hitY = 0;
+    let hasInkOnCanvas = false;
+
+    let raf = 0;
+    let last = performance.now();
+
+    const startLoop = () => {
+      if (disposed || raf !== 0) return;
+      if (typeof document !== "undefined" && document.hidden) return;
+      last = performance.now();
+      raf = requestAnimationFrame(frame);
+    };
+
+    const stopLoop = () => {
+      if (raf !== 0) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = Math.max(1, host.clientWidth);
+      h = Math.max(1, host.clientHeight);
+      canvas.width = Math.max(1, Math.floor(w * dpr));
+      canvas.height = Math.max(1, Math.floor(h * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      rectDirty = true;
+      hasInkOnCanvas = true;
+      if (seeded) startLoop();
+    };
+    resize();
+
+    wakeRef.current = () => {
+      if (seeded) startLoop();
+    };
 
     const seedAt = (x: number, y: number) => {
       seeded = true;
@@ -213,6 +253,7 @@ function OriginkitBaseDotCursor(props: DotCursorProps) {
       inside = false;
       hitDirty = false;
       hideNativeCursor(false);
+      if (seeded) startLoop();
     };
 
     const onMove = (e: PointerEvent) => {
@@ -229,14 +270,33 @@ function OriginkitBaseDotCursor(props: DotCursorProps) {
       inside = true;
       hitDirty = true;
       hideNativeCursor(true);
+      startLoop();
     };
 
     const onWindowLeave = () => {
       if (inside) exitTo(targetX, targetY);
     };
 
+    const onScroll = () => {
+      rectDirty = true;
+      if (seeded && inside) {
+        hitDirty = true;
+        startLoop();
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else if (seeded && (inside || points.length > 0)) {
+        startLoop();
+      }
+    };
+
     window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true, capture: true });
     document.documentElement.addEventListener("pointerleave", onWindowLeave);
+    document.addEventListener("visibilitychange", onVisibility);
 
     let ro: ResizeObserver | null = null;
     if (typeof ResizeObserver !== "undefined") {
@@ -245,19 +305,19 @@ function OriginkitBaseDotCursor(props: DotCursorProps) {
     }
     window.addEventListener("resize", resize);
 
-    let raf = 0;
-    let last = performance.now();
-
     const frame = (now: number) => {
+      raf = 0;
+      if (disposed || document.hidden || !seeded) {
+        return;
+      }
+
       const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
       const p = live.current;
 
-      ctx.clearRect(0, 0, w, h);
-
-      if (!seeded) {
-        raf = requestAnimationFrame(frame);
-        return;
+      if (hasInkOnCanvas) {
+        ctx.clearRect(0, 0, w, h);
+        hasInkOnCanvas = false;
       }
 
       const followEase = 1 - Math.exp(-dt / FOLLOW_TAU);
@@ -274,7 +334,6 @@ function OriginkitBaseDotCursor(props: DotCursorProps) {
 
       if (overHide) {
         points = [];
-        raf = requestAnimationFrame(frame);
         return;
       }
 
@@ -322,6 +381,7 @@ function OriginkitBaseDotCursor(props: DotCursorProps) {
           ctx.closePath();
           ctx.fillStyle = p.trailColor;
           ctx.fill();
+          hasInkOnCanvas = true;
         }
       } else {
         points = [];
@@ -346,14 +406,19 @@ function OriginkitBaseDotCursor(props: DotCursorProps) {
 
       const ease = 1 - Math.exp(-dt * (SNAPPINESS * 1.5));
       const targetRadius = overRing || isLink ? (p.size * HOVER_SCALE) / 2 : p.size / 2;
+      const targetFill = overRing || isLink ? 0 : 1;
+      const targetStroke = overRing && !isLink ? 1 : 0;
+      const targetLine = isLink ? 1 : 0;
       radius += (targetRadius - radius) * ease;
-      fillOpacity += ((overRing || isLink ? 0 : 1) - fillOpacity) * ease;
-      strokeOpacity += ((overRing && !isLink ? 1 : 0) - strokeOpacity) * ease;
-      lineOpacity += ((isLink ? 1 : 0) - lineOpacity) * ease;
+      fillOpacity += (targetFill - fillOpacity) * ease;
+      strokeOpacity += (targetStroke - strokeOpacity) * ease;
+      lineOpacity += (targetLine - lineOpacity) * ease;
       lineWidth += (lineTargetWidth - lineWidth) * ease;
 
       if (!inside) {
-        raf = requestAnimationFrame(frame);
+        if (points.length > 0) {
+          raf = requestAnimationFrame(frame);
+        }
         return;
       }
 
@@ -367,6 +432,7 @@ function OriginkitBaseDotCursor(props: DotCursorProps) {
         ctx.lineWidth = BORDER_WIDTH;
         ctx.lineCap = "round";
         ctx.stroke();
+        hasInkOnCanvas = true;
       } else {
         ctx.beginPath();
         ctx.arc(ballX, ballY, Math.max(0.5, radius), 0, Math.PI * 2);
@@ -374,22 +440,43 @@ function OriginkitBaseDotCursor(props: DotCursorProps) {
           ctx.strokeStyle = withAlpha(p.headColor, strokeOpacity);
           ctx.lineWidth = BORDER_WIDTH;
           ctx.stroke();
+          hasInkOnCanvas = true;
         }
         if (fillOpacity > 0.01) {
           ctx.fillStyle = withAlpha(p.headColor, fillOpacity);
           ctx.fill();
+          hasInkOnCanvas = true;
         }
       }
 
-      raf = requestAnimationFrame(frame);
+      // Pause RAF completely once dot & trail have converged to a static resting state
+      const trailSettled = points.length <= 1;
+      const atRest =
+        trailSettled &&
+        Math.abs(targetX - ballX) < 0.01 &&
+        Math.abs(targetY - ballY) < 0.01 &&
+        Math.abs(targetRadius - radius) < 0.01 &&
+        Math.abs(targetFill - fillOpacity) < 0.002 &&
+        Math.abs(targetStroke - strokeOpacity) < 0.002 &&
+        Math.abs(targetLine - lineOpacity) < 0.002 &&
+        Math.abs(lineTargetWidth - lineWidth) < 0.01;
+
+      if (!atRest) {
+        raf = requestAnimationFrame(frame);
+      } else {
+        points = [];
+      }
     };
-    raf = requestAnimationFrame(frame);
 
     return () => {
-      cancelAnimationFrame(raf);
+      disposed = true;
+      wakeRef.current = () => {};
+      stopLoop();
       hideNativeCursor(false);
       window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("scroll", onScroll, { capture: true });
       window.removeEventListener("resize", resize);
+      document.removeEventListener("visibilitychange", onVisibility);
       ro?.disconnect();
       document.documentElement.removeEventListener("pointerleave", onWindowLeave);
     };

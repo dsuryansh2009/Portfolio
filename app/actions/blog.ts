@@ -1,10 +1,22 @@
 "use server";
-import { auth } from "@/lib/auth";
+import { isAdminSession, requireAdmin } from "@/lib/admin-auth";
 import { v2 as cloudinary } from "cloudinary";
 import { revalidatePath } from "next/cache";
 
 import { prisma } from "@/lib/prisma";
 import { blogPosts } from "@/data/blog";
+import type { Prisma } from "@prisma/client";
+
+export interface BlogMediaItem {
+  type: "image" | "video" | "audio" | "pdf";
+  url: string;
+  name?: string;
+}
+
+export interface BlogLinkItem {
+  title: string;
+  url: string;
+}
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -12,8 +24,11 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
-// Helper to seed initial posts if they don't exist
+let seedChecked = false;
+
+// Helper to seed initial posts if they don't exist (checked once per server instance)
 async function ensureSeedPosts() {
+  if (seedChecked) return;
   const count = await prisma.post.count({ where: { id: "post-1" } });
   if (count === 0) {
     for (const post of blogPosts) {
@@ -23,12 +38,13 @@ async function ensureSeedPosts() {
           content: post.content,
           authorName: post.authorName || "dsuryansh", // Seed posts are typically by admin
           createdAt: new Date(post.date),
-          media: post.media ? (post.media as any) : undefined,
-          link: post.link ? (post.link as any) : undefined,
+          media: post.media ? (post.media as unknown as Prisma.InputJsonValue) : undefined,
+          link: post.link ? (post.link as unknown as Prisma.InputJsonValue) : undefined,
         }
       });
     }
   }
+  seedChecked = true;
 }
 
 export async function getPosts(type: "visitor" | "dsuryansh") {
@@ -39,6 +55,11 @@ export async function getPosts(type: "visitor" | "dsuryansh") {
       authorName: type === "dsuryansh" ? "dsuryansh" : { not: "dsuryansh" }
     },
     orderBy: { createdAt: "desc" },
+    include: {
+      comments: {
+        orderBy: { createdAt: "desc" },
+      },
+    },
   });
 
   return posts.map(p => ({
@@ -53,22 +74,59 @@ export async function getPosts(type: "visitor" | "dsuryansh") {
       hour: "numeric",
       minute: "2-digit"
     }),
-    media: p.media ? (p.media as any) : undefined,
-    link: p.link ? (p.link as any) : undefined,
+    media: p.media ? (p.media as unknown as BlogMediaItem[]) : undefined,
+    link: p.link ? (p.link as unknown as BlogLinkItem) : undefined,
     likes: p.likes,
-    dislikes: p.dislikes
+    dislikes: p.dislikes,
+    comments: p.comments.map(c => ({
+      id: c.id,
+      authorName: c.authorName,
+      text: c.text,
+      timestamp: c.createdAt.toISOString(),
+      likes: c.likes,
+      dislikes: c.dislikes,
+    })),
   }));
 }
 
 
 export async function checkIsAdminAction(): Promise<boolean> {
-  const session = await auth();
-  return !!(session && session.user?.email && session.user.email === process.env.ADMIN_EMAIL);
+  return isAdminSession();
 }
 
-export async function createPostAction(data: { content: string, authorName: string, media?: any[], link?: any }) {
-  const session = await auth();
-  const isAdmin = session && session.user?.email === process.env.ADMIN_EMAIL;
+export async function getAdminBlogPostsAction() {
+  await requireAdmin();
+  await ensureSeedPosts();
+
+  const posts = await prisma.post.findMany({
+    orderBy: { createdAt: "desc" },
+    include: {
+      _count: { select: { comments: true } },
+    },
+  });
+
+  return posts.map((p) => ({
+    id: p.id,
+    content: p.content,
+    authorName: p.authorName ?? "Anonymous",
+    createdAtIso: p.createdAt.toISOString(),
+    date: p.createdAt.toLocaleString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }),
+    media: p.media ? (p.media as unknown as BlogMediaItem[]) : undefined,
+    link: p.link ? (p.link as unknown as BlogLinkItem) : undefined,
+    likes: p.likes,
+    dislikes: p.dislikes,
+    commentCount: p._count.comments,
+  }));
+}
+
+export async function createPostAction(data: { content: string, authorName: string, media?: BlogMediaItem[], link?: BlogLinkItem }) {
+  const isAdmin = await isAdminSession();
 
   let authorName = data.authorName?.trim() || "Anonymous";
   if (!isAdmin) {
@@ -81,38 +139,42 @@ export async function createPostAction(data: { content: string, authorName: stri
     data: {
       content: data.content,
       authorName: authorName,
-      media: data.media ? (data.media as any) : undefined,
-      link: data.link ? (data.link as any) : undefined,
+      media: data.media ? (data.media as unknown as Prisma.InputJsonValue) : undefined,
+      link: data.link ? (data.link as unknown as Prisma.InputJsonValue) : undefined,
     }
   });
   revalidatePath("/blog");
+  revalidatePath("/admin/blog");
+  revalidatePath("/admin");
   revalidatePath("/sitemap.xml");
   return newPost.id;
 }
 
-export async function updatePostAction(id: string, data: { content?: string, media?: any[], link?: any }) {
-  const session = await auth();
-  if (!session || session.user?.email !== process.env.ADMIN_EMAIL) throw new Error("Unauthorized");
+export async function updatePostAction(id: string, data: { content?: string, media?: BlogMediaItem[], link?: BlogLinkItem }) {
+  await requireAdmin();
 
   await prisma.post.update({
     where: { id },
     data: {
       content: data.content,
-      media: data.media ? (data.media as any) : undefined,
-      link: data.link ? (data.link as any) : undefined,
+      media: data.media ? (data.media as unknown as Prisma.InputJsonValue) : undefined,
+      link: data.link ? (data.link as unknown as Prisma.InputJsonValue) : undefined,
     }
   });
   revalidatePath("/blog");
+  revalidatePath("/admin/blog");
+  revalidatePath("/admin");
   revalidatePath(`/blog/post/${id}`);
   revalidatePath("/sitemap.xml");
 }
 
 export async function deletePostAction(id: string) {
-  const session = await auth();
-  if (!session || session.user?.email !== process.env.ADMIN_EMAIL) throw new Error("Unauthorized");
+  await requireAdmin();
 
   await prisma.post.delete({ where: { id } });
   revalidatePath("/blog");
+  revalidatePath("/admin/blog");
+  revalidatePath("/admin");
   revalidatePath(`/blog/post/${id}`);
   revalidatePath("/sitemap.xml");
 }
@@ -166,10 +228,11 @@ export async function createCommentAction(postId: string, data: { authorName: st
 }
 
 export async function deleteCommentAction(id: string) {
-  const session = await auth();
-  if (!session || session.user?.email !== process.env.ADMIN_EMAIL) throw new Error("Unauthorized");
+  await requireAdmin();
 
   await prisma.comment.delete({ where: { id } });
+  revalidatePath("/blog");
+  revalidatePath("/admin/blog");
 }
 
 export async function reactToCommentAction(commentId: string, type: "like" | "dislike", amount: number) {
@@ -182,8 +245,7 @@ export async function reactToCommentAction(commentId: string, type: "like" | "di
 }
 
 export async function getCloudinarySignatureForBlogAction() {
-  const session = await auth();
-  if (!session || session.user?.email !== process.env.ADMIN_EMAIL) throw new Error("Unauthorized");
+  await requireAdmin();
 
   const timestamp = Math.round(new Date().getTime() / 1000);
   const signature = cloudinary.utils.api_sign_request(

@@ -732,6 +732,11 @@ class FlyerScene {
     private lastT = 0
     private disposed = false
     private visible = true
+    private pageVisible = typeof document === "undefined" || document.visibilityState !== "hidden"
+    private contentSkipped = false
+    private dirty = true
+    private cachedRect: DOMRect | null = null
+    private rectDirty = true
     private isLoopRunning = false
     private observer: IntersectionObserver | null = null
 
@@ -893,6 +898,8 @@ class FlyerScene {
                 this.posters[i] =
                     (img && imagePoster(img, anisotropy)) ||
                     standInPoster(i, anisotropy)
+                this.dirty = true
+                this.startLoop()
                 this.onPostersReady?.()
             })
         })
@@ -1010,15 +1017,41 @@ class FlyerScene {
     }
 
     advance() {
-        if (this.tl.phase === "hold") this.tl.advance = true
+        if (this.tl.phase === "hold") {
+            this.tl.advance = true
+            this.dirty = true
+            this.startLoop()
+        }
+    }
+
+    private invalidateRect = () => {
+        this.rectDirty = true
+    }
+
+    private onVisibilityChange = () => {
+        this.pageVisible = document.visibilityState !== "hidden"
+        if (this.pageVisible) this.startLoop()
+        else this.stopLoop()
+    }
+
+    private onContentVisibility = (ev: Event) => {
+        this.contentSkipped = !!(ev as Event & { skipped?: boolean }).skipped
+        if (!this.contentSkipped) this.startLoop()
+        else this.stopLoop()
     }
 
     private onPointerMove = (event: PointerEvent) => {
-        const rect = this.container.getBoundingClientRect()
+        if (this.rectDirty || !this.cachedRect) {
+            this.cachedRect = this.container.getBoundingClientRect()
+            this.rectDirty = false
+        }
+        const rect = this.cachedRect
         if (rect.width <= 0 || rect.height <= 0) return
 
         this.lean.tx = clamp(((event.clientX - rect.left) / rect.width) * 2 - 1, -1, 1, 0)
         this.lean.ty = clamp(((event.clientY - rect.top) / rect.height) * 2 - 1, -1, 1, 0)
+        this.dirty = true
+        this.startLoop()
     }
 
     private onPointerEnter = () => {
@@ -1028,6 +1061,8 @@ class FlyerScene {
     private onPointerLeave = () => {
         this.lean.tx = 0
         this.lean.ty = 0
+        this.dirty = true
+        this.startLoop()
     }
 
     private onPointerDown = (event: PointerEvent) => {
@@ -1049,6 +1084,10 @@ class FlyerScene {
         node.addEventListener("pointerleave", this.onPointerLeave)
         node.addEventListener("pointerdown", this.onPointerDown)
         node.addEventListener("pointerup", this.onPointerUp)
+        node.addEventListener("contentvisibilityautostatechange", this.onContentVisibility)
+        document.addEventListener("visibilitychange", this.onVisibilityChange)
+        window.addEventListener("scroll", this.invalidateRect, { passive: true, capture: true })
+        window.addEventListener("resize", this.invalidateRect, { passive: true })
 
         if (typeof IntersectionObserver !== "undefined") {
             this.observer = new IntersectionObserver((entries) => {
@@ -1073,6 +1112,10 @@ class FlyerScene {
         node.removeEventListener("pointerleave", this.onPointerLeave)
         node.removeEventListener("pointerdown", this.onPointerDown)
         node.removeEventListener("pointerup", this.onPointerUp)
+        node.removeEventListener("contentvisibilityautostatechange", this.onContentVisibility)
+        document.removeEventListener("visibilitychange", this.onVisibilityChange)
+        window.removeEventListener("scroll", this.invalidateRect, { capture: true })
+        window.removeEventListener("resize", this.invalidateRect)
         this.observer?.disconnect()
         this.observer = null
     }
@@ -1086,20 +1129,25 @@ class FlyerScene {
         if (this.disposed) return
         this.width = Math.max(1, width)
         this.height = Math.max(1, height)
+        this.rectDirty = true
+        this.dirty = true
         this.renderer.setSize(this.width, this.height, false)
         this.camera.aspect = this.width / this.height
         this.camera.updateProjectionMatrix()
         this.settingsCache = null
         this.applyConfig()
+        this.startLoop()
     }
 
     updateConfig(cfg: Config) {
         if (this.disposed) return
         this.cfg = cfg
         this.settingsCache = null
+        this.dirty = true
 
         this.loadPosters()
         this.applyConfig()
+        this.startLoop()
     }
 
     renderStatic() {
@@ -1110,16 +1158,31 @@ class FlyerScene {
         this.draw(1)
     }
 
+    private canRun() {
+        return !this.disposed && this.visible && this.pageVisible && !this.contentSkipped
+    }
+
+    private isAtRest() {
+        return (
+            !this.dirty &&
+            !this.tl.advance &&
+            this.tl.phase === "hold" &&
+            this.settings().play !== "loop" &&
+            Math.abs(this.lean.tx - this.lean.x) < 1e-4 &&
+            Math.abs(this.lean.ty - this.lean.y) < 1e-4
+        )
+    }
+
     private startLoop() {
-        if (this.disposed || !this.visible || this.isLoopRunning) return
+        if (!this.canRun() || this.isLoopRunning) return
         this.isLoopRunning = true
         this.lastT = performance.now()
         const loop = () => {
-            if (this.disposed || !this.visible) {
+            if (!this.canRun()) {
                 this.isLoopRunning = false
+                this.frameId = 0
                 return
             }
-            this.frameId = requestAnimationFrame(loop)
             const now = performance.now()
             let dt = (now - this.lastT) / 1000
             this.lastT = now
@@ -1127,7 +1190,14 @@ class FlyerScene {
 
             if (dt > 0.05) dt = 0.05
             this.advanceTimeline(dt)
+            this.dirty = false
             this.draw(dt)
+            if (this.isAtRest()) {
+                this.isLoopRunning = false
+                this.frameId = 0
+                return
+            }
+            this.frameId = requestAnimationFrame(loop)
         }
         this.frameId = requestAnimationFrame(loop)
     }

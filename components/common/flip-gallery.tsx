@@ -271,6 +271,9 @@ function __OriginkitBase_ImageFlip(props: Partial<ImageFlipProps>) {
           <button
             type="button"
             onClick={prevImage}
+            data-track="gallery-prev-image"
+            data-track-label="Gallery: Previous Image"
+            data-track-section="gallery"
             className="absolute left-2 md:left-12 z-20 p-3 md:p-3 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-white backdrop-blur-md transition-all active:scale-95 disabled:opacity-50 touch-manipulation min-w-[44px] min-h-[44px] flex items-center justify-center"
             disabled={isTransitioning}
             aria-label="Previous Image"
@@ -280,6 +283,9 @@ function __OriginkitBase_ImageFlip(props: Partial<ImageFlipProps>) {
           <button
             type="button"
             onClick={nextImage}
+            data-track="gallery-next-image"
+            data-track-label="Gallery: Next Image"
+            data-track-section="gallery"
             className="absolute right-2 md:right-12 z-20 p-3 md:p-3 rounded-full bg-white/10 hover:bg-white/20 border border-white/10 text-white backdrop-blur-md transition-all active:scale-95 disabled:opacity-50 touch-manipulation min-w-[44px] min-h-[44px] flex items-center justify-center"
             disabled={isTransitioning}
             aria-label="Next Image"
@@ -293,6 +299,9 @@ function __OriginkitBase_ImageFlip(props: Partial<ImageFlipProps>) {
         ref={tiltRef}
         role="button"
         tabIndex={0}
+        data-track="gallery-flip-card"
+        data-track-label="Gallery: Flip Image Card"
+        data-track-section="gallery"
         aria-label={isFlipped ? "Show gallery image" : "Flip card to view caption"}
         aria-pressed={isFlipped}
         onMouseEnter={onMouseEnter}

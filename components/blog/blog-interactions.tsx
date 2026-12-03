@@ -28,6 +28,8 @@ type UserData = {
 
 interface BlogInteractionsProps {
   postId: string;
+  initialData?: GlobalData;
+  isAdmin?: boolean;
 }
 
 function formatDate(isoString: string) {
@@ -41,18 +43,20 @@ function formatDate(isoString: string) {
   });
 }
 
-export function BlogInteractions({ postId }: BlogInteractionsProps) {
-  const [globalData, setGlobalData] = useState<GlobalData>({
-    postLikes: 0,
-    postDislikes: 0,
-    comments: [],
-  });
+export function BlogInteractions({ postId, initialData, isAdmin = false }: BlogInteractionsProps) {
+  const [globalData, setGlobalData] = useState<GlobalData>(
+    initialData ?? {
+      postLikes: 0,
+      postDislikes: 0,
+      comments: [],
+    }
+  );
   const [userData, setUserData] = useState<UserData>({
     postReaction: null,
     commentReactions: {},
     ownedComments: [],
   });
-  const [isLoaded, setIsLoaded] = useState(false);
+  const [isLoaded, setIsLoaded] = useState(Boolean(initialData));
 
   const [nameInput, setNameInput] = useState("");
   const [commentInput, setCommentInput] = useState("");
@@ -72,8 +76,20 @@ export function BlogInteractions({ postId }: BlogInteractionsProps) {
   };
 
   useEffect(() => {
-    fetchInteractions();
-  }, [postId]);
+    if (initialData) return;
+    let cancelled = false;
+    getPostInteractions(postId)
+      .then((data) => {
+        if (!cancelled) setGlobalData(data);
+      })
+      .catch((e) => console.error(e))
+      .finally(() => {
+        if (!cancelled) setIsLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [postId, initialData]);
 
   const handlePostReaction = async (type: "like" | "dislike") => {
     const currentReaction = userData.postReaction;
@@ -198,6 +214,9 @@ export function BlogInteractions({ postId }: BlogInteractionsProps) {
         <button
           type="button"
           onClick={() => handlePostReaction("like")}
+          data-track="blog-like-post"
+          data-track-label="Blog: Like Post"
+          data-track-section="blog"
           aria-label={`Like post (${globalData.postLikes} likes)`}
           aria-pressed={userData.postReaction === "like"}
           className={`flex items-center gap-2 px-3 py-1.5 rounded-full transition-all duration-300 ${
@@ -212,6 +231,9 @@ export function BlogInteractions({ postId }: BlogInteractionsProps) {
         <button
           type="button"
           onClick={() => handlePostReaction("dislike")}
+          data-track="blog-dislike-post"
+          data-track-label="Blog: Dislike Post"
+          data-track-section="blog"
           aria-label={`Dislike post (${globalData.postDislikes} dislikes)`}
           aria-pressed={userData.postReaction === "dislike"}
           className={`flex items-center gap-2 px-3 py-1.5 rounded-full transition-all duration-300 ${
@@ -226,6 +248,9 @@ export function BlogInteractions({ postId }: BlogInteractionsProps) {
         <button
           type="button"
           onClick={() => setIsCommentsOpen(!isCommentsOpen)}
+          data-track="blog-toggle-comments"
+          data-track-label="Blog: Toggle Comments"
+          data-track-section="blog"
           aria-expanded={isCommentsOpen}
           className={`flex items-center gap-2 px-3 py-1.5 rounded-full transition-all duration-300 ${
             isCommentsOpen
@@ -278,6 +303,9 @@ export function BlogInteractions({ postId }: BlogInteractionsProps) {
                     type="button"
                     onClick={handlePostComment}
                     disabled={!commentInput.trim()}
+                    data-track="blog-submit-comment"
+                    data-track-label="Blog: Post Comment"
+                    data-track-section="blog"
                     className="flex items-center gap-2 bg-[#84b897] hover:bg-[#95cca8] text-black px-4 py-2 rounded-full text-sm font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <span>Post</span>
@@ -341,11 +369,11 @@ export function BlogInteractions({ postId }: BlogInteractionsProps) {
                               <span>{comment.dislikes}</span>
                             </button>
                           </div>
-                          {isOwner && (
+                          {(isOwner || isAdmin) && (
                             <button
                               type="button"
                               onClick={() => handleDeleteComment(comment.id)}
-                              className="text-white/20 hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
+                              className="text-white/30 hover:text-red-400 transition-colors opacity-70 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 cursor-pointer"
                               aria-label="Delete Comment"
                             >
                               <Trash2 size={14} aria-hidden="true" />

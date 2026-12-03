@@ -4,11 +4,16 @@ import { motion } from "framer-motion";
 import { Calendar, ArrowLeft, Music, FileText, Link as LinkIcon, ExternalLink, Trash2 } from "lucide-react";
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import Navbar from "@/components/layout/navbar";
 import { BlogInteractions } from "@/components/blog/blog-interactions";
-import { CreatePost } from "@/components/blog/create-post";
 import { getPosts, createPostAction, deletePostAction, checkIsAdminAction } from "@/app/actions/blog";
 import { MicroPost } from "@/data/blog";
+
+const CreatePost = dynamic(
+  () => import("@/components/blog/create-post").then((mod) => mod.CreatePost),
+  { ssr: false }
+);
 
 export default function BlogClient({
   initialIsAdmin = false,
@@ -28,10 +33,11 @@ export default function BlogClient({
   const [dsuryanshClicks, setdsuryanshClicks] = useState(0);
 
   useEffect(() => {
+    if (initialPosts !== undefined) return;
     checkIsAdminAction().then((status) => {
       setIsAdmin(status);
     });
-  }, []);
+  }, [initialPosts]);
 
   const fetchPosts = async () => {
     setIsLoading(true);
@@ -91,6 +97,9 @@ export default function BlogClient({
         {/* Back Button */}
         <Link 
           href="/"
+          data-track="blog-back-home"
+          data-track-label="Blog: Back to Home"
+          data-track-section="blog"
           aria-label="Back to portfolio home"
           className="fixed top-5 left-4 md:top-12 md:left-12 z-[100] p-3 md:p-4 bg-white/5 border border-white/10 rounded-full hover:bg-white/10 hover:border-white/20 hover:scale-105 transition-all group flex items-center justify-center text-white/50 hover:text-white shadow-xl shadow-black/50"
         >
@@ -121,6 +130,9 @@ export default function BlogClient({
             <button 
               type="button"
               onClick={handledsuryanshClick}
+              data-track="blog-header-dsuryansh"
+              data-track-label="Blog: dsuryansh Header"
+              data-track-section="blog"
               className="text-3xl sm:text-4xl font-bold tracking-tight text-white hover:text-[#84b897] transition-colors focus:outline-none select-none cursor-pointer"
             >
               dsuryansh
@@ -276,7 +288,19 @@ export default function BlogClient({
                       </a>
                     )}
 
-                    <BlogInteractions postId={post.id} />
+                    <BlogInteractions
+                      postId={post.id}
+                      isAdmin={isAdmin}
+                      initialData={
+                        post.comments !== undefined
+                          ? {
+                              postLikes: post.likes ?? 0,
+                              postDislikes: post.dislikes ?? 0,
+                              comments: post.comments,
+                            }
+                          : undefined
+                      }
+                    />
                   </div>
                 </motion.article>
               );

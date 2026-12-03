@@ -163,6 +163,7 @@ interface Props {
     speed?: number
     hover?: number
     horizon?: HorizonGroup
+    paused?: boolean
 }
 
 type HorizonGroup = { rise?: number; radius?: number; thickness?: number; falloff?: number }
@@ -182,6 +183,7 @@ function __OriginkitBase_PredictiveArcHorizon(props: Props) {
         horizon = {"rise":45,"radius":90,"falloff":250,"thickness":100},
         width,
         height,
+        paused = false,
     } = props
 
     const grp = { ...HORIZON_DEFAULTS, ...(horizon || {}) }
@@ -190,6 +192,13 @@ function __OriginkitBase_PredictiveArcHorizon(props: Props) {
     const ptrRef = useRef({ tx: 0.5, ty: 0.5, x: 0.5, y: 0.5 })
     const sizeRef = useRef({ w: 0, h: 0 })
     sizeRef.current = { w: num(width, 0), h: num(height, 0) }
+    const pausedRef = useRef(paused)
+    const syncPlaybackRef = useRef<() => void>(() => {})
+
+    useEffect(() => {
+        pausedRef.current = paused
+        syncPlaybackRef.current()
+    }, [paused])
 
     const vRef = useRef<Record<string, number | string>>({})
     vRef.current = {
@@ -265,23 +274,92 @@ function __OriginkitBase_PredictiveArcHorizon(props: Props) {
         let beatThreshold = 0.5;
         let beatHold = 0;
 
-        // Visibility tracking for performance - stop loop completely when offscreen
-        let isVisible = true;
-        const observer = new IntersectionObserver((entries) => {
-            if (entries[0]) {
-                const wasVisible = isVisible;
-                isVisible = entries[0].isIntersecting;
-                if (!wasVisible && isVisible) {
-                    last = performance.now();
-                    cancelAnimationFrame(raf);
-                    raf = requestAnimationFrame(render);
+        let disposed = false
+        let isVisible = true
+        let pageVisible = typeof document === "undefined" || document.visibilityState !== "hidden"
+        let contentSkipped = false
+
+        let measuredW = canvas.clientWidth || 1200
+        let measuredH = canvas.clientHeight || 800
+        let cachedBgStr = ""
+        let cachedBaseStr = ""
+        let cachedAccentStr = ""
+        let cachedHighStr = ""
+        let cachedBg: [number, number, number] = [0.012, 0.012, 0.012]
+        let cachedBase: [number, number, number] = [0.169, 0.055, 0.369]
+        let cachedAccent: [number, number, number] = [0.627, 0.314, 1.0]
+        let cachedHigh: [number, number, number] = [1, 1, 1]
+
+        let canvasRect: DOMRect | null = null
+        let rectDirty = true
+
+        const ro = typeof ResizeObserver !== "undefined"
+            ? new ResizeObserver((entries) => {
+                const entry = entries[0]
+                if (entry) {
+                    measuredW = entry.contentRect.width || 1200
+                    measuredH = entry.contentRect.height || 800
                 }
+                rectDirty = true
+            })
+            : null
+        ro?.observe(canvas)
+
+        const invalidateRect = () => {
+            rectDirty = true
+        }
+        window.addEventListener("scroll", invalidateRect, { passive: true, capture: true })
+        window.addEventListener("resize", invalidateRect, { passive: true })
+
+        const shouldRun = () =>
+            !disposed &&
+            (!hasMarkedLoaded || (isVisible && pageVisible && !contentSkipped && !pausedRef.current))
+
+        const startLoop = () => {
+            if (raf !== 0 || !shouldRun()) return
+            last = performance.now()
+            raf = requestAnimationFrame(render)
+        }
+
+        const stopLoop = () => {
+            if (raf !== 0) {
+                cancelAnimationFrame(raf)
+                raf = 0
             }
-        }, { threshold: 0 });
-        observer.observe(canvas);
+        }
+
+        syncPlaybackRef.current = () => {
+            if (shouldRun()) startLoop()
+            else if (hasMarkedLoaded) stopLoop()
+        }
+
+        const observer = new IntersectionObserver((entries) => {
+            const entry = entries[entries.length - 1]
+            if (entry) {
+                isVisible = entry.isIntersecting
+                if (isVisible) startLoop()
+                else if (hasMarkedLoaded) stopLoop()
+            }
+        }, { threshold: 0 })
+        observer.observe(canvas)
+
+        const onVisibilityChange = () => {
+            pageVisible = document.visibilityState !== "hidden"
+            if (pageVisible) startLoop()
+            else if (hasMarkedLoaded) stopLoop()
+        }
+        document.addEventListener("visibilitychange", onVisibilityChange)
+
+        const onContentVisibility = (ev: Event) => {
+            contentSkipped = !!(ev as Event & { skipped?: boolean }).skipped
+            if (!contentSkipped) startLoop()
+            else if (hasMarkedLoaded) stopLoop()
+        }
+        canvas.addEventListener("contentvisibilityautostatechange", onContentVisibility)
 
         const render = (now: number) => {
-            if (!isVisible || (typeof document !== "undefined" && document.visibilityState === "hidden")) {
+            raf = 0
+            if (!shouldRun()) {
                 return;
             }
 
@@ -306,8 +384,8 @@ function __OriginkitBase_PredictiveArcHorizon(props: Props) {
 
             // Limit DPR to 1.0 for massive GPU performance boost on pixel shader
             const dpr = 1.0; 
-            const cw = sizeRef.current.w || canvas.clientWidth || 1200
-            const ch = sizeRef.current.h || canvas.clientHeight || 800
+            const cw = sizeRef.current.w || measuredW
+            const ch = sizeRef.current.h || measuredH
             const bw = Math.max(1, Math.round(cw * dpr))
             const bh = Math.max(1, Math.round(ch * dpr))
             if (canvas.width !== bw || canvas.height !== bh) {
@@ -382,25 +460,49 @@ function __OriginkitBase_PredictiveArcHorizon(props: Props) {
             gl.uniform1f(u("uMid"), smoothedMid * 0.25);
             gl.uniform1f(u("uTreble"), smoothedTreble * 0.25);
             gl.uniform1f(u("uBeat"), smoothedBeat * 0.25);
-            const cg = parseColor(v.bg as string, [0.012, 0.012, 0.012])
-            const cb = parseColor(v.base as string, [0.169, 0.055, 0.369])
-            const ca = parseColor(v.accent as string, [0.627, 0.314, 1.0])
-            const chh = parseColor(v.high as string, [1, 1, 1])
-            gl.uniform3f(u("uBg"), cg[0], cg[1], cg[2])
-            gl.uniform3f(u("uBase"), cb[0], cb[1], cb[2])
-            gl.uniform3f(u("uAccent"), ca[0], ca[1], ca[2])
-            gl.uniform3f(u("uHigh"), chh[0], chh[1], chh[2])
+
+            const bgStr = v.bg as string
+            const baseStr = v.base as string
+            const accentStr = v.accent as string
+            const highStr = v.high as string
+            if (bgStr !== cachedBgStr) {
+                cachedBgStr = bgStr
+                cachedBg = parseColor(bgStr, [0.012, 0.012, 0.012])
+            }
+            if (baseStr !== cachedBaseStr) {
+                cachedBaseStr = baseStr
+                cachedBase = parseColor(baseStr, [0.169, 0.055, 0.369])
+            }
+            if (accentStr !== cachedAccentStr) {
+                cachedAccentStr = accentStr
+                cachedAccent = parseColor(accentStr, [0.627, 0.314, 1.0])
+            }
+            if (highStr !== cachedHighStr) {
+                cachedHighStr = highStr
+                cachedHigh = parseColor(highStr, [1, 1, 1])
+            }
+
+            gl.uniform3f(u("uBg"), cachedBg[0], cachedBg[1], cachedBg[2])
+            gl.uniform3f(u("uBase"), cachedBase[0], cachedBase[1], cachedBase[2])
+            gl.uniform3f(u("uAccent"), cachedAccent[0], cachedAccent[1], cachedAccent[2])
+            gl.uniform3f(u("uHigh"), cachedHigh[0], cachedHigh[1], cachedHigh[2])
 
             gl.drawArrays(gl.TRIANGLES, 0, 3)
             if (!hasMarkedLoaded) {
                 hasMarkedLoaded = true
                 markLoaded("horizon")
             }
-            raf = requestAnimationFrame(render)
+            if (shouldRun()) {
+                raf = requestAnimationFrame(render)
+            }
         }
 
         const track = (e: PointerEvent) => {
-            const r = canvas.getBoundingClientRect()
+            if (rectDirty || !canvasRect) {
+                canvasRect = canvas.getBoundingClientRect()
+                rectDirty = false
+            }
+            const r = canvasRect
             if (r.width <= 0 || r.height <= 0) return
             ptrRef.current.tx = clampN((e.clientX - r.left) / r.width, 0, 1)
             ptrRef.current.ty = clampN((e.clientY - r.top) / r.height, 0, 1)
@@ -413,11 +515,18 @@ function __OriginkitBase_PredictiveArcHorizon(props: Props) {
         canvas.addEventListener("pointerenter", track)
         canvas.addEventListener("pointerleave", onLeave)
 
-        raf = requestAnimationFrame(render)
+        startLoop()
 
         return () => {
-            cancelAnimationFrame(raf)
+            disposed = true
+            syncPlaybackRef.current = () => {}
+            stopLoop()
             observer.disconnect()
+            ro?.disconnect()
+            document.removeEventListener("visibilitychange", onVisibilityChange)
+            canvas.removeEventListener("contentvisibilityautostatechange", onContentVisibility)
+            window.removeEventListener("scroll", invalidateRect, { capture: true })
+            window.removeEventListener("resize", invalidateRect)
             canvas.removeEventListener("pointermove", track)
             canvas.removeEventListener("pointerenter", track)
             canvas.removeEventListener("pointerleave", onLeave)

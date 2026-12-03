@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   motion,
   useMotionValue,
@@ -150,10 +150,34 @@ function __OriginkitBase_HoverImageReveal({
   }
 
   const anyActive = hovered != null;
+  const cachedRectRef = useRef<DOMRect | null>(null);
+  const rectDirtyRef = useRef(true);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const invalidate = () => {
+      rectDirtyRef.current = true;
+    };
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(invalidate) : null;
+    ro?.observe(el);
+    window.addEventListener("scroll", invalidate, { passive: true, capture: true });
+    window.addEventListener("resize", invalidate, { passive: true });
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("scroll", invalidate, { capture: true });
+      window.removeEventListener("resize", invalidate);
+    };
+  }, []);
 
   const onMove = (e: React.MouseEvent) => {
-    const rect = containerRef.current?.getBoundingClientRect();
-    if (!rect) return;
+    if (rectDirtyRef.current || !cachedRectRef.current) {
+      const rect = containerRef.current?.getBoundingClientRect() ?? null;
+      if (!rect) return;
+      cachedRectRef.current = rect;
+      rectDirtyRef.current = false;
+    }
+    const rect = cachedRectRef.current;
     rawX.set(e.clientX - rect.left + offsetX);
     rawY.set(e.clientY - rect.top + offsetY);
   };
@@ -296,6 +320,9 @@ function __OriginkitBase_HoverImageReveal({
               <a
                 key={i}
                 href={item.link}
+                data-track={`gallery-folder-${(item.text || "").toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+                data-track-label={`Gallery Folder: ${item.text || "Folder"}`}
+                data-track-section="gallery"
                 onMouseEnter={() => setHovered(i)}
                 onFocus={() => setHovered(i)}
                 onBlur={() => setHovered(null)}
@@ -322,6 +349,9 @@ function __OriginkitBase_HoverImageReveal({
             <button
               type="button"
               key={i}
+              data-track={`gallery-folder-${(item.text || "").toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+              data-track-label={`Gallery Folder: ${item.text || "Folder"}`}
+              data-track-section="gallery"
               onMouseEnter={() => setHovered(i)}
               onFocus={() => setHovered(i)}
               onBlur={() => setHovered(null)}

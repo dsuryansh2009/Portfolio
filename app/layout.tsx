@@ -5,6 +5,7 @@ import GlobalEffects from "@/components/layout/global-effects";
 import SmoothScroll from "@/components/layout/smooth-scroll";
 import MobileDeviceWarning from "@/components/common/mobile-device-warning";
 import PreloadResources from "@/components/common/preload-resources";
+import SiteAnalytics from "@/components/analytics/site-analytics";
 import { Analytics } from "@vercel/analytics/react";
 import {
   AUTHOR_NAME,
@@ -134,9 +135,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} ${inter.variable} ${lora.variable} ${martel.variable} antialiased`}
     >
-      <body className="bg-[#050505] overflow-x-hidden min-h-screen">
+      <body
+        suppressHydrationWarning
+        className="bg-[#050505] overflow-x-hidden min-h-screen"
+      >
         <PreloadResources />
         <script
           type="application/ld+json"
@@ -145,6 +150,7 @@ export default function RootLayout({
         <SmoothScroll>
           <GlobalEffects />
           <MobileDeviceWarning />
+          <SiteAnalytics />
           {children}
           <Analytics />
         </SmoothScroll>

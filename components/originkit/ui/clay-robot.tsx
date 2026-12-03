@@ -1,7 +1,7 @@
 /* eslint-disable */
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import type { CSSProperties } from "react"
 import { markLoaded } from "@/lib/loading-tracker"
 
@@ -932,10 +932,44 @@ export default function ClayRobot({
     const propsRef = useRef(live)
     propsRef.current = live
     const wakeRef = useRef<() => void>(() => {})
-    const propKey = JSON.stringify(live)
     useEffect(() => {
         wakeRef.current()
-    }, [propKey])
+    }, [
+        transparent,
+        bgc.top,
+        bgc.bottom,
+        bgc.shadow,
+        bgc.shadowDepth,
+        col.clay,
+        col.visor,
+        col.eyes,
+        place.x,
+        place.y,
+        place.tilt,
+        place.angle,
+        resp.track,
+        resp.headTurn,
+        resp.eyeTravel,
+        resp.followSpeed,
+        resp.hop,
+        adv.cameraDistance,
+        adv.shadowSoftness,
+        adv.occlusion,
+        adv.gradientCurve,
+        adv.eyeGlow,
+        adv.sunAngle,
+        adv.skyStrength,
+        adv.sunStrength,
+        adv.sunElevation,
+        scale,
+        animate,
+        delay,
+        walk,
+        walkSpeed,
+        wave,
+        glance,
+        blink,
+    ])
 
     useEffect(() => {
         const host = hostRef.current
@@ -1406,21 +1440,39 @@ export default function ClayRobot({
             }
         }
 
+        function scheduleLoop() {
+            if (disposed || raf !== 0) return
+            if (drawn > 0 && (!onScreen || !pageVisible)) return
+            raf = requestAnimationFrame(loop)
+        }
+
+        function stopLoop() {
+            if (raf !== 0) {
+                cancelAnimationFrame(raf)
+                raf = 0
+            }
+            lastTick = 0
+            lastDraw = 0
+        }
+
         function wake() {
             if (!dirty) ticksSince = every
             dirty = true
+            scheduleLoop()
         }
         wakeRef.current = wake
 
         function loop(now: number) {
+            raf = 0
             if (disposed) return
-            raf = requestAnimationFrame(loop)
             const tickGap = lastTick ? now - lastTick : 16.7
             lastTick = now
-            if (!onScreen || !pageVisible) {
+            if (drawn > 0 && (!onScreen || !pageVisible)) {
+                lastTick = 0
                 lastDraw = 0
                 return
             }
+            raf = requestAnimationFrame(loop)
             // Display cadence = median tick gap; draw every Nth vsync.
             if (tickGap > 2 && tickGap < 100) {
                 gaps[gapN % 15] = tickGap
@@ -1627,6 +1679,7 @@ export default function ClayRobot({
                           const e = entries[entries.length - 1]
                           onScreen = e.isIntersecting
                           if (onScreen) wake()
+                          else if (drawn > 0) stopLoop()
                       },
                       { rootMargin: "64px" }
                   )
@@ -1636,6 +1689,7 @@ export default function ClayRobot({
         const onVisibility = () => {
             pageVisible = document.visibilityState !== "hidden"
             if (pageVisible) wake()
+            else if (drawn > 0) stopLoop()
         }
         document.addEventListener("visibilitychange", onVisibility)
 
@@ -1708,7 +1762,7 @@ export default function ClayRobot({
 
         const onLost = (ev: Event) => {
             ev.preventDefault()
-            cancelAnimationFrame(raf)
+            stopLoop()
             gl = null
             program = null
         }
@@ -1716,18 +1770,18 @@ export default function ClayRobot({
             if (disposed) return
             lastTick = 0
             lastDraw = 0
-            if (init()) raf = requestAnimationFrame(loop)
+            if (init()) scheduleLoop()
             else setFailed(true)
         }
         canvas.addEventListener("webglcontextlost", onLost)
         canvas.addEventListener("webglcontextrestored", onRestored)
 
-        raf = requestAnimationFrame(loop)
+        scheduleLoop()
 
         return () => {
             disposed = true
             wakeRef.current = () => {}
-            cancelAnimationFrame(raf)
+            stopLoop()
             if (ro) ro.disconnect()
             if (io) io.disconnect()
             document.removeEventListener("visibilitychange", onVisibility)
@@ -1752,16 +1806,19 @@ export default function ClayRobot({
 
     // The cyc gradient in CSS too: what shows if WebGL is unavailable, and
     // under the canvas before its first frame.
-    const curve = adv.gradientCurve
-    const stops = [0, 0.25, 0.5, 0.75, 1]
-        .map((v) => {
-            const a = toRGB(bgc.top, DEFAULT_BACKGROUND.top)
-            const b = toRGB(bgc.bottom, DEFAULT_BACKGROUND.bottom)
-            const f = 1 - Math.pow(1 - v, curve)
-            const c = a.map((x, i) => Math.round((x + (b[i] - x) * f) * 255))
-            return `rgb(${c[0]},${c[1]},${c[2]}) ${v * 100}%`
-        })
-        .join(", ")
+    const stops = useMemo(() => {
+        if (transparent) return ""
+        const curve = adv.gradientCurve
+        const a = toRGB(bgc.top, DEFAULT_BACKGROUND.top)
+        const b = toRGB(bgc.bottom, DEFAULT_BACKGROUND.bottom)
+        return [0, 0.25, 0.5, 0.75, 1]
+            .map((v) => {
+                const f = 1 - Math.pow(1 - v, curve)
+                const c = a.map((x, i) => Math.round((x + (b[i] - x) * f) * 255))
+                return `rgb(${c[0]},${c[1]},${c[2]}) ${v * 100}%`
+            })
+            .join(", ")
+    }, [transparent, adv.gradientCurve, bgc.top, bgc.bottom])
 
     return (
         <div

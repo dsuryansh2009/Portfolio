@@ -175,6 +175,7 @@ function useEditorialLoader(
     ro.observe(root);
 
     let raf = 0;
+    let fadeTimer = 0;
     let last = -1;
     const tick = (now: number) => {
       const dt = last < 0 ? 0 : Math.min(0.05, (now - last) / 1000);
@@ -207,10 +208,11 @@ function useEditorialLoader(
           }
         } else {
           finished = true;
+          ro.disconnect();
           root.style.transition = `opacity ${ED_FADE_S}s ease`;
           root.style.opacity = "0";
           root.style.pointerEvents = "none";
-          window.setTimeout(() => {
+          fadeTimer = window.setTimeout(() => {
             root.style.visibility = "hidden";
           }, ED_FADE_S * 1000);
           if (optsRef.current.onComplete) optsRef.current.onComplete();
@@ -223,6 +225,7 @@ function useEditorialLoader(
 
     return () => {
       cancelAnimationFrame(raf);
+      if (fadeTimer) window.clearTimeout(fadeTimer);
       ro.disconnect();
     };
   }, []);

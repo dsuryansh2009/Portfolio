@@ -55,6 +55,10 @@ const ProjectCard = ({
       <div 
         className="w-full md:w-1/2 overflow-hidden rounded-2xl relative aspect-[4/3] isolate"
         style={{ transform: 'translateZ(0)', clipPath: 'inset(0 round 1rem)' }}
+        data-track={`project-preview-${project.id}`}
+        data-track-label={`Project Preview: ${project.title}`}
+        data-track-section="projects"
+        data-track-type="interactive"
       >
         {!deferWebGL && (
           <LazyCreaseFlyer
@@ -110,6 +114,9 @@ const ProjectCard = ({
               href={project.link}
               target="_blank"
               rel="noopener noreferrer"
+              data-track={`project-live-${project.id}`}
+              data-track-label={`Project Live Site: ${project.title}`}
+              data-track-section="projects"
               aria-label={`Live Site for ${project.title} (opens in new tab)`}
               className="flex items-center gap-2 px-5 py-3 rounded-full bg-white text-black font-medium hover:bg-[#84b897] transition-colors duration-300 text-sm md:text-base min-h-[44px]"
             >
@@ -122,6 +129,9 @@ const ProjectCard = ({
               href={project.github}
               target="_blank"
               rel="noopener noreferrer"
+              data-track={`project-github-${project.id}`}
+              data-track-label={`Project Source: ${project.title}`}
+              data-track-section="projects"
               aria-label={`Source code for ${project.title} on GitHub (opens in new tab)`}
               className="flex items-center gap-2 px-5 py-3 rounded-full bg-white/10 border border-white/20 text-white font-medium hover:bg-white/20 transition-colors duration-300 backdrop-blur-sm text-sm md:text-base min-h-[44px]"
             >

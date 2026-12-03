@@ -1,7 +1,7 @@
 import type { Metadata, ResolvingMetadata } from "next";
 import { redirect } from "next/navigation";
 import BlogClient from "@/app/(blog)/blog/blog-client";
-import { auth } from "@/lib/auth";
+import { isAdminSession } from "@/lib/admin-auth";
 import { getCachedPosts, getPostById } from "@/lib/queries";
 import {
   AUTHOR_HANDLE,
@@ -98,14 +98,10 @@ export default async function BlogPostPage({ params }: Props) {
   const tab: "visitor" | "dsuryansh" =
     post.authorName === "dsuryansh" ? "dsuryansh" : "visitor";
 
-  const [session, initialPosts] = await Promise.all([
-    auth(),
+  const [isAdmin, initialPosts] = await Promise.all([
+    isAdminSession(),
     getCachedPosts(tab),
   ]);
-
-  const isAdmin = !!(
-    session?.user?.email && session.user.email === process.env.ADMIN_EMAIL
-  );
 
   const linkObj = post.link as { title?: string; url?: string } | null;
   const mediaList = Array.isArray(post.media)

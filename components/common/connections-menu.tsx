@@ -93,7 +93,12 @@ export default function ConnectionsMenu() {
                 exit={{ scale: 0.1, opacity: 0 }}
                 transition={{ duration: 0.25 }}
               >
-                <MagneticButton onClick={() => setIsOpen(true)}>
+                <MagneticButton
+                  onClick={() => setIsOpen(true)}
+                  trackKey="connections-open"
+                  trackLabel="Connections Menu: Open"
+                  trackSection="home"
+                >
                   Connections
                 </MagneticButton>
               </motion.div>
@@ -107,6 +112,9 @@ export default function ConnectionsMenu() {
                   type="button"
                   key="close-button"
                   onClick={() => setIsOpen(false)}
+                  data-track="connections-close"
+                  data-track-label="Connections Menu: Close"
+                  data-track-section="home"
                   className="absolute flex items-center justify-center w-14 h-14 rounded-full bg-black text-white hover:bg-red-600 hover:text-white transition-colors duration-300 z-50"
                   initial={{ x: 0, scale: 0 }}
                   animate={{ x: 0, scale: 1 }}
@@ -136,6 +144,9 @@ export default function ConnectionsMenu() {
                       href={social.url}
                       target="_blank"
                       rel="noopener noreferrer"
+                      data-track={`social-${social.name}`}
+                      data-track-label={`Social: ${social.label}`}
+                      data-track-section="home"
                       aria-label={`${social.label} profile (opens in new tab)`}
                       className="absolute flex items-center justify-center w-14 h-14 rounded-full bg-white text-black hover:bg-[#0022FF] hover:text-white transition-colors duration-300 group"
                       initial={{ x: 0, scale: 0 }}
@@ -203,6 +214,9 @@ export default function ConnectionsMenu() {
                   <button
                     type="button"
                     onClick={() => setIsOpen(false)}
+                    data-track="connections-close"
+                    data-track-label="Connections Menu: Close"
+                    data-track-section="home"
                     className="flex items-center justify-center w-8 h-8 rounded-full bg-white/10 text-white/70 hover:text-white hover:bg-white/20 active:scale-90 transition-all cursor-pointer"
                     aria-label="Close connections menu"
                   >
@@ -218,6 +232,9 @@ export default function ConnectionsMenu() {
                       href={social.url}
                       target="_blank"
                       rel="noopener noreferrer"
+                      data-track={`social-${social.name}`}
+                      data-track-label={`Social: ${social.label}`}
+                      data-track-section="home"
                       aria-label={`${social.label} profile (opens in new tab)`}
                       className="flex flex-col items-center justify-center gap-1.5 group p-0.5 w-full max-w-[58px]"
                       initial={{ scale: 0.8, opacity: 0 }}

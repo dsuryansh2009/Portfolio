@@ -173,6 +173,9 @@ export default function DiscordWidget() {
       href={`https://discord.com/users/${DISCORD_ID}`}
       target="_blank"
       rel="noopener noreferrer"
+      data-track="widget-discord"
+      data-track-label="Widget: Discord Profile"
+      data-track-section="home"
       aria-label={`Discord status for ${discordUser.username}: ${lanyard.discord_status}${activity ? `, ${activity.name}` : ""}`}
       initial={{ opacity: 0, y: 20, scale: 1 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
