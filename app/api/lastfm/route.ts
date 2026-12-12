@@ -31,8 +31,118 @@ const FALLBACK_TRACK = {
 export async function GET() {
   const username = process.env.LASTFM_USERNAME || 'd_suryansh';
   const apiKey = process.env.LASTFM_API_KEY;
+  const spotifyClientId = process.env.SPOTIFY_CLIENT_ID;
+  const spotifyClientSecret = process.env.SPOTIFY_CLIENT_SECRET;
+  const spotifyRefreshToken = process.env.SPOTIFY_REFRESH_TOKEN;
 
-  // 1. Prefer live Spotify presence from Lanyard (works without Last.fm Pro)
+  // 1. Prefer Spotify Web API (works for both Now Playing and Recently Played without Last.fm Pro)
+  if (spotifyClientId && spotifyClientSecret && spotifyRefreshToken) {
+    try {
+      const basic = Buffer.from(`${spotifyClientId}:${spotifyClientSecret}`).toString('base64');
+      const tokenRes = await fetch('https://accounts.spotify.com/api/token', {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${basic}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          grant_type: 'refresh_token',
+          refresh_token: spotifyRefreshToken,
+        }),
+        cache: 'no-store',
+      });
+
+      if (tokenRes.ok) {
+        const { access_token } = await tokenRes.json();
+        if (access_token) {
+          const authHeader = { Authorization: `Bearer ${access_token}` };
+
+          const nowRes = await fetch('https://api.spotify.com/v1/me/player/currently-playing', {
+            headers: authHeader,
+            cache: 'no-store',
+          });
+
+          if (nowRes.status === 200) {
+            const nowJson = await nowRes.json();
+            if (nowJson?.is_playing && nowJson?.item) {
+              const item = nowJson.item;
+              const art = item.album?.images?.[0]?.url || '';
+              const artists = Array.isArray(item.artists)
+                ? item.artists.map((a: { name?: string }) => a.name).filter(Boolean).join(', ')
+                : 'Unknown Artist';
+
+              return NextResponse.json({
+                username,
+                recenttracks: {
+                  track: [
+                    {
+                      name: item.name || 'Unknown Track',
+                      artist: { '#text': artists || 'Unknown Artist' },
+                      album: { '#text': item.album?.name || '' },
+                      image: [
+                        { '#text': art },
+                        { '#text': art },
+                        { '#text': art },
+                        { '#text': art },
+                      ],
+                      '@attr': { nowplaying: 'true' },
+                    },
+                  ],
+                },
+              });
+            }
+          }
+
+          const recentRes = await fetch(
+            'https://api.spotify.com/v1/me/player/recently-played?limit=1',
+            {
+              headers: authHeader,
+              cache: 'no-store',
+            }
+          );
+
+          if (recentRes.ok) {
+            const recentJson = await recentRes.json();
+            const recentItem = recentJson?.items?.[0];
+            const track = recentItem?.track;
+            if (track) {
+              const art = track.album?.images?.[0]?.url || '';
+              const artists = Array.isArray(track.artists)
+                ? track.artists.map((a: { name?: string }) => a.name).filter(Boolean).join(', ')
+                : 'Unknown Artist';
+              const playedAtMs = recentItem.played_at ? Date.parse(recentItem.played_at) : NaN;
+              const uts = Number.isFinite(playedAtMs) ? String(Math.floor(playedAtMs / 1000)) : undefined;
+
+              return NextResponse.json({
+                username,
+                recenttracks: {
+                  track: [
+                    {
+                      name: track.name || 'Unknown Track',
+                      artist: { '#text': artists || 'Unknown Artist' },
+                      album: { '#text': track.album?.name || '' },
+                      image: [
+                        { '#text': art },
+                        { '#text': art },
+                        { '#text': art },
+                        { '#text': art },
+                      ],
+                      ...(uts ? { date: { uts } } : {}),
+                      '@attr': { nowplaying: 'false' },
+                    },
+                  ],
+                },
+              });
+            }
+          }
+        }
+      }
+    } catch {
+      // Fall through to Lanyard / Last.fm / fallback
+    }
+  }
+
+  // 2. Fallback to live Spotify presence from Lanyard (works without Last.fm Pro)
   try {
     const lanyardRes = await fetch(
       `https://api.lanyard.rest/v1/users/${encodeURIComponent(DISCORD_ID)}`,
