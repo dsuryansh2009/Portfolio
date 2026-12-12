@@ -16,7 +16,7 @@ type TrackData = {
 function getTimeAgo(uts?: string) {
   if (!uts) return "";
   const now = Math.floor(Date.now() / 1000);
-  const diff = now - parseInt(uts, 10);
+  const diff = Math.max(0, now - parseInt(uts, 10));
   
   if (diff < 60) return `${diff}s ago`;
   const mins = Math.floor(diff / 60);
@@ -27,54 +27,40 @@ function getTimeAgo(uts?: string) {
   return `${days}d ago`;
 }
 
-const DEFAULT_TRACK: TrackData = {
-  name: "God's Plan",
-  artist: "Drake",
-  album: "Scorpion",
-  image: "https://lastfm-img.freetls.fastly.net/i/u/300x300/ca4c69928d1fbdfff2f29c57541125cc.jpg",
-  nowPlaying: true,
-  username: "d_suryansh",
-};
+const DEFAULT_USERNAME = "dsuryansh";
 
 export default function MusicWidget() {
-  const [track, setTrack] = useState<TrackData>(DEFAULT_TRACK);
+  const [track, setTrack] = useState<TrackData | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
     const fetchMusic = async () => {
       if (typeof document !== "undefined" && document.hidden) return;
       try {
-        const res = await fetch(`/api/lastfm?t=${Date.now()}`, { cache: "no-store" });
+        const res = await fetch(`/api/listenbrainz?t=${Date.now()}`, { cache: "no-store" });
         if (!res.ok) return;
         const data = await res.json();
-        const raw = data?.recenttracks?.track;
-        const recent = Array.isArray(raw) ? raw[0] : raw;
-        
-        if (recent && isMounted) {
-          const artistText = typeof recent.artist === "object" ? recent.artist["#text"] : String(recent.artist || "");
-          const albumText = typeof recent.album === "object" ? recent.album?.["#text"] : String(recent.album || "");
-          const images = Array.isArray(recent.image) ? recent.image : [];
-          const imgUrl =
-            images[3]?.["#text"] ||
-            images[2]?.["#text"] ||
-            images[1]?.["#text"] ||
-            images[0]?.["#text"] ||
-            DEFAULT_TRACK.image;
 
-          setTrack({
-            name: recent.name || DEFAULT_TRACK.name,
-            artist: artistText || DEFAULT_TRACK.artist,
-            album: albumText || DEFAULT_TRACK.album,
-            image: imgUrl, 
-            nowPlaying:
-              recent["@attr"]?.nowplaying === "true" ||
-              recent["@attr"]?.nowplaying === true,
-            timestamp: recent.date?.uts,
-            username: data.username || "d_suryansh"
-          });
+        if (isMounted) {
+          if (data?.track) {
+            setTrack({
+              name: data.track.name || "Unknown Track",
+              artist: data.track.artist || "Unknown Artist",
+              album: data.track.album || "",
+              image: data.track.image || "",
+              nowPlaying: Boolean(data.track.nowPlaying),
+              timestamp: data.track.timestamp,
+              username: data.username || DEFAULT_USERNAME,
+            });
+          } else {
+            setTrack(null);
+          }
+          setLoaded(true);
         }
       } catch (e) {
-        console.error("Failed to fetch Last.fm data", e);
+        console.error("Failed to fetch ListenBrainz data", e);
+        if (isMounted) setLoaded(true);
       }
     };
 
@@ -95,15 +81,30 @@ export default function MusicWidget() {
     };
   }, []);
 
+  const username = track?.username || DEFAULT_USERNAME;
+  const statusLabel = track
+    ? track.nowPlaying
+      ? "Now Playing"
+      : track.timestamp
+        ? `Last Played • ${getTimeAgo(track.timestamp)}`
+        : "Last Played"
+    : loaded
+      ? "ListenBrainz"
+      : "Loading";
+
   return (
     <motion.a 
-      href={`https://last.fm/user/${track.username}`}
+      href={`https://listenbrainz.org/user/${username}/`}
       target="_blank"
       rel="noopener noreferrer"
-      data-track="widget-lastfm"
-      data-track-label="Widget: Last.fm Profile"
+      data-track="widget-listenbrainz"
+      data-track-label="Widget: ListenBrainz Profile"
       data-track-section="home"
-      aria-label={`Last.fm music activity for ${track.username}: ${track.nowPlaying ? "Now Playing" : "Last Played"} ${track.name} by ${track.artist}`}
+      aria-label={
+        track
+          ? `ListenBrainz music activity for ${username}: ${track.nowPlaying ? "Now Playing" : "Last Played"} ${track.name} by ${track.artist}`
+          : `ListenBrainz profile for ${username}`
+      }
       initial={{ opacity: 0, y: 20, scale: 1 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ type: "spring", stiffness: 200, damping: 20 }}
@@ -121,7 +122,7 @@ export default function MusicWidget() {
         className="w-[320px] flex items-center gap-4 bg-[#151a17] shadow-[inset_0_0_0_1px_#26332a,0_25px_50px_-12px_rgba(0,0,0,0.5)] p-3 pr-8 rounded-2xl overflow-hidden [background-clip:padding-box] transition-all duration-300 group-hover/widget:shadow-[inset_0_0_0_1px_rgba(132,184,151,0.4),0_0_30px_rgba(132,184,151,0.15)] group-hover/widget:-translate-y-1"
       >
         <div className="relative w-16 h-16 rounded-xl overflow-hidden flex-shrink-0 bg-neutral-900 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)]">
-          {track.image ? (
+          {track?.image ? (
             <img 
               src={track.image} 
               alt={`${track.name} album art by ${track.artist}`} 
@@ -129,21 +130,25 @@ export default function MusicWidget() {
               className="w-full h-full object-cover" 
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-white/20 bg-neutral-800">
-               <span className="text-xs">No Art</span>
+            <div className={`w-full h-full flex items-center justify-center text-white/20 bg-neutral-800 ${!loaded ? "animate-pulse" : ""}`}>
+              {loaded && <span className="text-xs">No Art</span>}
             </div>
           )}
         </div>
         
         <div className="flex flex-col justify-center flex-1 min-w-0 overflow-hidden">
           <div className="text-[11px] font-bold tracking-widest text-[#a3b3ac] uppercase mb-1 truncate">
-            {track.nowPlaying ? "Now Playing" : `Last Played • ${getTimeAgo(track.timestamp)}`}
+            {statusLabel}
           </div>
           <div className="text-[17px] font-bold text-[#f2f5f4] leading-tight truncate">
-            {track.name}
+            {track ? track.name : loaded ? "Nothing played yet" : "Fetching track..."}
           </div>
           <div className="text-[13px] font-medium text-[#84968e] truncate mt-0.5">
-            {track.artist} {track.album ? `• ${track.album}` : ""}
+            {track
+              ? `${track.artist}${track.album ? ` • ${track.album}` : ""}`
+              : loaded
+                ? "ListenBrainz"
+                : "ListenBrainz"}
           </div>
         </div>
       </div>
