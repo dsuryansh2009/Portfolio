@@ -29,6 +29,48 @@ function getTimeAgo(uts?: string) {
 
 const DEFAULT_USERNAME = "dsuryansh";
 
+async function fetchListenBrainzDirect(username: string): Promise<TrackData | null> {
+  const encoded = encodeURIComponent(username);
+  const [playingRes, listensRes] = await Promise.allSettled([
+    fetch(`https://api.listenbrainz.org/1/user/${encoded}/playing-now`),
+    fetch(`https://api.listenbrainz.org/1/user/${encoded}/listens?count=1`),
+  ]);
+
+  let listen: any = null;
+  let nowPlaying = false;
+
+  if (playingRes.status === "fulfilled" && playingRes.value.ok) {
+    const data = await playingRes.value.json();
+    const first = data?.payload?.listens?.[0];
+    if (first?.track_metadata?.track_name) {
+      listen = first;
+      nowPlaying = true;
+    }
+  }
+
+  if (!listen && listensRes.status === "fulfilled" && listensRes.value.ok) {
+    const data = await listensRes.value.json();
+    const first = data?.payload?.listens?.[0];
+    if (first?.track_metadata?.track_name) {
+      listen = first;
+      nowPlaying = false;
+    }
+  }
+
+  if (!listen?.track_metadata) return null;
+  const meta = listen.track_metadata;
+  const mbid = meta.mbid_mapping?.caa_release_mbid;
+  return {
+    name: meta.track_name || "Unknown Track",
+    artist: meta.artist_name || "Unknown Artist",
+    album: meta.release_name || "",
+    image: mbid ? `https://coverartarchive.org/release/${encodeURIComponent(mbid)}/front-250` : "",
+    nowPlaying,
+    timestamp: listen.listened_at ? String(listen.listened_at) : undefined,
+    username,
+  };
+}
+
 export default function MusicWidget() {
   const [track, setTrack] = useState<TrackData | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -38,24 +80,32 @@ export default function MusicWidget() {
     const fetchMusic = async () => {
       if (typeof document !== "undefined" && document.hidden) return;
       try {
-        const res = await fetch(`/api/listenbrainz?t=${Date.now()}`, { cache: "no-store" });
-        if (!res.ok) return;
-        const data = await res.json();
+        let nextTrack: TrackData | null = null;
+        let username = DEFAULT_USERNAME;
 
-        if (isMounted) {
+        const res = await fetch(`/api/listenbrainz?t=${Date.now()}`, { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          username = data?.username || DEFAULT_USERNAME;
           if (data?.track) {
-            setTrack({
+            nextTrack = {
               name: data.track.name || "Unknown Track",
               artist: data.track.artist || "Unknown Artist",
               album: data.track.album || "",
               image: data.track.image || "",
               nowPlaying: Boolean(data.track.nowPlaying),
               timestamp: data.track.timestamp,
-              username: data.username || DEFAULT_USERNAME,
-            });
-          } else {
-            setTrack(null);
+              username,
+            };
           }
+        }
+
+        if (!nextTrack) {
+          nextTrack = await fetchListenBrainzDirect(username);
+        }
+
+        if (isMounted) {
+          setTrack(nextTrack);
           setLoaded(true);
         }
       } catch (e) {

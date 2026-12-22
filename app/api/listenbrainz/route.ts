@@ -4,6 +4,10 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 const LISTENBRAINZ_API = 'https://api.listenbrainz.org/1';
+const LISTENBRAINZ_HEADERS = {
+  'User-Agent': 'dsuryansh-portfolio/1.0 (https://dsuryansh.com)',
+  Accept: 'application/json',
+};
 
 type ListenBrainzListen = {
   listened_at?: number;
@@ -58,8 +62,16 @@ export async function GET() {
   const encodedUser = encodeURIComponent(username);
 
   const [playingNowResult, listensResult] = await Promise.allSettled([
-    fetch(`${LISTENBRAINZ_API}/user/${encodedUser}/playing-now`, { cache: 'no-store' }),
-    fetch(`${LISTENBRAINZ_API}/user/${encodedUser}/listens?count=1`, { cache: 'no-store' }),
+    fetch(`${LISTENBRAINZ_API}/user/${encodedUser}/playing-now`, {
+      cache: 'no-store',
+      headers: LISTENBRAINZ_HEADERS,
+      signal: AbortSignal.timeout(6000),
+    }),
+    fetch(`${LISTENBRAINZ_API}/user/${encodedUser}/listens?count=1`, {
+      cache: 'no-store',
+      headers: LISTENBRAINZ_HEADERS,
+      signal: AbortSignal.timeout(6000),
+    }),
   ]);
 
   let activeListen: ListenBrainzListen | null = null;
