@@ -7,6 +7,7 @@ import {
   useSpring,
   type Transition as MotionTransition,
 } from "framer-motion";
+import { optimizeCloudinaryUrl } from "@/lib/utils";
 
 interface Item {
   text?: string;
@@ -224,7 +225,7 @@ function __OriginkitBase_HoverImageReveal({
         transition={transition}
       >
         {list.map((item, i) => {
-          const src = item.image?.src;
+          const src = optimizeCloudinaryUrl(item.image?.src, 800);
           const yPos =
             hovered == null
               ? "100%"
@@ -253,7 +254,6 @@ function __OriginkitBase_HoverImageReveal({
                   alt={item.image?.alt || item.text || ""}
                   loading="lazy"
                   decoding="async"
-                  fetchPriority="low"
                   style={{
                     width: "100%",
                     height: "100%",

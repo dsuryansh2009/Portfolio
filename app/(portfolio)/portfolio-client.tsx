@@ -22,6 +22,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { playRobotClickSound } from "@/lib/robot-sounds";
 import { markLoaded } from "@/lib/loading-tracker";
 import { trackSiteClick } from "@/lib/analytics-client";
+import { optimizeCloudinaryUrl } from "@/lib/utils";
 
 const FlipGallery = dynamic(() => import("@/components/common/flip-gallery"));
 const MinecraftAchievement = dynamic(
@@ -641,7 +642,7 @@ export default function PortfolioClient({
                       >
                         {(f.coverImage || f.images?.[0]?.imageUrl) && (
                           <img
-                            src={f.coverImage || f.images?.[0]?.imageUrl}
+                            src={optimizeCloudinaryUrl(f.coverImage || f.images?.[0]?.imageUrl, 600)}
                             alt={`${f.name} gallery cover`}
                             loading="lazy"
                             decoding="async"
@@ -661,7 +662,7 @@ export default function PortfolioClient({
                   items={folders.map(f => ({
                     text: f.name,
                     link: `/gallery/${f.slug}`,
-                    image: { src: f.coverImage || f.images?.[0]?.imageUrl || "https://imagedelivery.net/IEUjvl3YUlxY-MrTpOAWDQ/8e0d22a8-ac82-4893-90d8-3403f80ec600/w=800", alt: `${f.name} gallery cover` },
+                    image: { src: optimizeCloudinaryUrl(f.coverImage || f.images?.[0]?.imageUrl, 800) || "https://imagedelivery.net/IEUjvl3YUlxY-MrTpOAWDQ/8e0d22a8-ac82-4893-90d8-3403f80ec600/w=800", alt: `${f.name} gallery cover` },
                   }))} 
                   onItemClick={(folder: string) => {
                     setActiveFolder(folder);

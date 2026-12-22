@@ -9,7 +9,8 @@ import {
   type CSSProperties,
   type MouseEvent,
 } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { optimizeCloudinaryUrl } from "@/lib/utils";
 
 interface ImageItem {
   id?: string;
@@ -63,8 +64,10 @@ const DEFAULTS = {
 
 const PERSPECTIVE = 900;
 
-const srcOf = (image: any): string =>
-  typeof image === "string" ? image : image?.src ?? "";
+const srcOf = (image: any): string => {
+  const raw = typeof image === "string" ? image : image?.src ?? "";
+  return optimizeCloudinaryUrl(raw, 1400);
+};
 
 const focusOf = (item: ImageItem | undefined) =>
   Math.min(
@@ -103,6 +106,8 @@ function __OriginkitBase_ImageFlip(props: Partial<ImageFlipProps>) {
   const [isFlipped, setIsFlipped] = useState(false);
   const [direction, setDirection] = useState(1);
   const [isTransitioning, setIsTransitioning] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(false);
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const touchStartX = useRef<number | null>(null);
 
   // Touch swipe handling
@@ -141,20 +146,23 @@ function __OriginkitBase_ImageFlip(props: Partial<ImageFlipProps>) {
     setIndex((prev) => (prev - 1 + items.length) % items.length);
   };
 
-  // Preload adjacent images for instantaneous flipping
+  // Preload adjacent optimized images for instantaneous flipping
   useEffect(() => {
     if (!items.length) return;
-    const nextIdx = (index + 1) % items.length;
-    const prevIdx = (index - 1 + items.length) % items.length;
-    const nextSrc = srcOf(items[nextIdx]?.image);
-    const prevSrc = srcOf(items[prevIdx]?.image);
-    if (nextSrc) {
-      const img = new window.Image();
-      img.src = nextSrc;
-    }
-    if (prevSrc && prevSrc !== nextSrc) {
-      const img = new window.Image();
-      img.src = prevSrc;
+    const indicesToPreload = [
+      (index + 1) % items.length,
+      (index + 2) % items.length,
+      (index - 1 + items.length) % items.length,
+    ];
+    const seen = new Set<string>([srcOf(items[index]?.image)]);
+    for (const i of indicesToPreload) {
+      const preloadSrc = srcOf(items[i]?.image);
+      if (preloadSrc && !seen.has(preloadSrc)) {
+        seen.add(preloadSrc);
+        const img = new window.Image();
+        img.decoding = "async";
+        img.src = preloadSrc;
+      }
     }
   }, [index, items]);
 
@@ -215,6 +223,15 @@ function __OriginkitBase_ImageFlip(props: Partial<ImageFlipProps>) {
   const currentItem = items[index];
   const src = srcOf(currentItem.image);
   const text = currentItem.text || "No description provided.";
+
+  // Reset loading state when active image changes (unless already cached)
+  useEffect(() => {
+    if (imgRef.current?.complete && imgRef.current.naturalWidth > 0) {
+      setImageLoaded(true);
+    } else {
+      setImageLoaded(false);
+    }
+  }, [src]);
 
   const faceStyle: CSSProperties = {
     position: "absolute",
@@ -336,14 +353,38 @@ function __OriginkitBase_ImageFlip(props: Partial<ImageFlipProps>) {
           }}
         >
           {/* Front Face (Image) */}
+          {!imageLoaded && (
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                inset: 0,
+                minWidth: 260,
+                minHeight: 260,
+                borderRadius: rounded,
+                backgroundColor: "rgba(255,255,255,0.04)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                pointerEvents: "none",
+              }}
+            >
+              <Loader2 className="w-6 h-6 text-white/40 animate-spin" />
+            </div>
+          )}
           <motion.img
+            ref={imgRef}
             key={src}
             initial={{ opacity: 0, scale: 0.97, x: direction > 0 ? 30 : -30 }}
-            animate={{ opacity: 1, scale: 1, x: 0 }}
-            transition={{ type: "spring", stiffness: 300, damping: 30, opacity: { duration: 0.3 } }}
+            animate={{ opacity: imageLoaded ? 1 : 0, scale: 1, x: 0 }}
+            transition={{ type: "spring", stiffness: 300, damping: 30, opacity: { duration: 0.25 } }}
+            onLoad={() => setImageLoaded(true)}
+            onError={() => setImageLoaded(true)}
             onAnimationComplete={() => setIsTransitioning(false)}
             src={src}
             alt={(typeof currentItem.image !== "string" && currentItem.image?.alt) || text || "Gallery Image"}
+            decoding="async"
+            fetchPriority="high"
             draggable={false}
             style={{
               borderRadius: rounded,
@@ -351,6 +392,8 @@ function __OriginkitBase_ImageFlip(props: Partial<ImageFlipProps>) {
               WebkitBackfaceVisibility: "hidden",
               maxWidth: "100%",
               maxHeight: "80vh",
+              minWidth: imageLoaded ? undefined : 260,
+              minHeight: imageLoaded ? undefined : 260,
               objectFit: fit,
               objectPosition: fit === "cover" ? `center ${focusOf(currentItem)}%` : "center",
               userSelect: "none",

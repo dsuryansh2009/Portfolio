@@ -12,6 +12,7 @@ import {
   Upload,
 } from "lucide-react";
 import { Reorder } from "framer-motion";
+import { optimizeCloudinaryUrl } from "@/lib/utils";
 import {
   createFolderAction,
   updateFolderAction,
@@ -250,8 +251,10 @@ export default function GalleryAdmin({
                     <div className="w-12 h-12 rounded-xl overflow-hidden bg-black/60 border border-white/10 shrink-0 flex items-center justify-center">
                       {folder.coverImage || folder.images?.[0]?.imageUrl ? (
                         <img
-                          src={folder.coverImage || folder.images[0].imageUrl}
+                          src={optimizeCloudinaryUrl(folder.coverImage || folder.images[0].imageUrl, 200)}
                           alt={folder.name}
+                          loading="lazy"
+                          decoding="async"
                           className="w-full h-full object-cover"
                         />
                       ) : (
@@ -391,8 +394,10 @@ export default function GalleryAdmin({
 
                 <div className="w-full md:w-44 aspect-video md:aspect-square md:shrink-0 bg-black/60 rounded-xl overflow-hidden border border-white/10 relative">
                   <img
-                    src={img.imageUrl}
+                    src={optimizeCloudinaryUrl(img.imageUrl, 500)}
                     alt={img.title || "Gallery image"}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-contain"
                   />
                 </div>
